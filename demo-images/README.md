@@ -14,7 +14,7 @@ Baseline prediction: **Hanalei, Kauai** — `22.1980, -159.6219`.
 
 Draw a rectangle over the centre of the image, about `x=0.30 y=0.30 w=0.40
 h=0.40`, which lands 64 of the 256 patches inside the region. With `a=+2` and
-`b=-2`:
+`b=-2` (type them under *All layers* and press *Apply to all 24*):
 
 | Active layers | Prediction | Shift |
 |---|---|---:|
@@ -29,8 +29,8 @@ on screen is the unmodified model rather than an approximation.
 ### WeDetect proposals
 
 This is a landscape photograph, so its highest objectness is only `0.302` and
-the default `0.4` threshold returns nothing. Set the threshold to **0.05** and
-the proposal limit to **4**, then use *Evaluate every proposal independently*:
+the default `0.4` threshold returns nothing. Set *Objectness threshold* to
+**0.05** and *Maximum proposals* to **4**, then use *Evaluate every proposal independently*:
 
 | Objectness | Patches | Shift |
 |---:|---:|---:|

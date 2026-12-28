@@ -4,6 +4,15 @@ import { useState } from 'react'
 // equivalent display: scale = exp(bias), bias = log(scale).
 export default function LayerControls({ numLayers, layerConfigs, onChange }) {
   const [displayMode, setDisplayMode] = useState('bias')
+  const [allA, setAllA] = useState('2')
+  const [allB, setAllB] = useState('-2')
+
+  function applyToAll() {
+    const a = Number(allA)
+    const b = Number(allB)
+    if (!Number.isFinite(a) || !Number.isFinite(b)) return
+    onChange(Object.fromEntries(Array.from({ length: numLayers }, (_, idx) => [idx, [a, b]])))
+  }
 
   function setLayer(idx, key, bias) {
     const current = layerConfigs[idx] || [0, 0]
@@ -40,6 +49,18 @@ export default function LayerControls({ numLayers, layerConfigs, onChange }) {
         </span>
         <button type="button" className="ghost-button" onClick={() => onChange({})}>
           Reset all
+        </button>
+      </div>
+      <div className="layer-all">
+        <span className="hint">All layers (bias)</span>
+        <label>
+          a <input type="number" step="0.1" value={allA} onChange={(e) => setAllA(e.target.value)} />
+        </label>
+        <label>
+          b <input type="number" step="0.1" value={allB} onChange={(e) => setAllB(e.target.value)} />
+        </label>
+        <button type="button" className="ghost-button" onClick={applyToAll}>
+          Apply to all {numLayers}
         </button>
       </div>
       <div className="layer-table">

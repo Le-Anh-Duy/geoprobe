@@ -512,6 +512,18 @@ input:focus {
   margin-bottom: 10px;
 }
 
+.layer-all {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+
+.layer-all input {
+  width: 64px;
+}
+
 .layer-table {
   max-height: 420px;
   overflow-y: auto;

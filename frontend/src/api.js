@@ -1,4 +1,5 @@
-const API_BASE = 'http://127.0.0.1:8000'
+// The Vite dev server is a separate origin; a built UI is served by the backend.
+const API_BASE = import.meta.env.DEV ? 'http://127.0.0.1:8000' : ''
 
 export async function getHealth() {
   const res = await fetch(`${API_BASE}/health`)

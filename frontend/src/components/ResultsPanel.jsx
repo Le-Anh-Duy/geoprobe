@@ -1,7 +1,15 @@
 import { useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
+import markerIcon from 'leaflet/dist/images/marker-icon.png'
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
+import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import { reverseGeocode } from '../geocode'
+
+// Leaflet guesses its icon URLs from the stylesheet path, which a bundler
+// rewrites; without this the ground-truth pin is a broken image.
+delete L.Icon.Default.prototype._getIconUrl
+L.Icon.Default.mergeOptions({ iconUrl: markerIcon, iconRetinaUrl: markerIcon2x, shadowUrl: markerShadow })
 
 function PredictionRow({ p, rank }) {
   // undefined = still looking up, null = no provider could answer (show the
@@ -103,7 +111,7 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved }) {
 
     if (groundTruth) {
       const marker = L.marker([groundTruth.lat, groundTruth.lon]).bindTooltip('Ground truth').addTo(map)
-      reverseGeocode(groundTruth.lat, groundTruth.lon).then((name) => marker.setTooltipContent(`Ground truth — ${name}`))
+      reverseGeocode(groundTruth.lat, groundTruth.lon).then((name) => name && marker.setTooltipContent(`Ground truth — ${name}`))
       points.push([groundTruth.lat, groundTruth.lon])
     }
 
@@ -112,7 +120,7 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved }) {
         .bindTooltip(`Baseline #${rank + 1} (p=${p.prob.toFixed(3)})`)
         .addTo(map)
       reverseGeocode(p.lat, p.lon).then((name) =>
-        marker.setTooltipContent(`Baseline #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
+        name && marker.setTooltipContent(`Baseline #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
       )
       points.push([p.lat, p.lon])
     })
@@ -122,7 +130,7 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved }) {
         .bindTooltip(`Intervention #${rank + 1} (p=${p.prob.toFixed(3)})`)
         .addTo(map)
       reverseGeocode(p.lat, p.lon).then((name) =>
-        marker.setTooltipContent(`Intervention #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
+        name && marker.setTooltipContent(`Intervention #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
       )
       points.push([p.lat, p.lon])
     })

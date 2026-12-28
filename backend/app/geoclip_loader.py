@@ -79,11 +79,10 @@ def warm_gallery_cache(model: GeoCLIP) -> None:
 
 
 @torch.no_grad()
-def predict_cached(model: GeoCLIP, image_path: str, top_k: int):
+def predict_cached(model: GeoCLIP, image: Image.Image, top_k: int):
     """Drop-in replacement for GeoCLIP.predict() that reuses the cached
     gallery embedding instead of recomputing it -- same math, same output,
     just skips the redundant location-encoder pass over all 100K points."""
-    image = Image.open(image_path)
     image = model.image_encoder.preprocess_image(image).to(model.device)
 
     image_features = F.normalize(model.image_encoder(image), dim=1)
