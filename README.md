@@ -40,21 +40,57 @@ Already cloned without `--recursive`:
 git submodule update --init --recursive
 ```
 
-### Backend
+Requirements: Python 3.11 to 3.14, Node.js 22.12 or newer, and about 5 GB of free
+disk space. Runs on Windows, Linux and Apple silicon Macs (macOS 14 or newer);
+PyTorch no longer ships wheels for Intel Macs.
+
+### One command (recommended, and what to use for a live demonstration)
+
+On Windows write `py` instead of `python3`.
+
+```bash
+python3 demo.py setup    # once, with internet: installs, builds, downloads the models
+python3 demo.py check    # loads the model offline and compares it with demo-images/README.md
+python3 demo.py          # starts everything and opens http://127.0.0.1:8000
+```
+
+After `setup`, `start-demo.bat` (Windows) or `start-demo.sh` (Linux/macOS) does
+the same as the last line. Everything is served from one address, and Hugging
+Face is not contacted at start-up, so the network at the venue does not matter.
+`setup --skip-proposals` leaves out the optional WeDetect-Uni step below.
+
+### By hand, for development
 
 ```bash
 cd backend
-python -m venv .venv && .venv/Scripts/activate   # Linux/macOS: source .venv/bin/activate
+python3 -m venv .venv
+```
+
+Activate it with the line for your shell:
+
+| Shell | Command |
+|---|---|
+| Linux, macOS | `source .venv/bin/activate` |
+| Windows PowerShell | `.venv\Scripts\Activate.ps1` |
+| Windows cmd | `.venv\Scripts\activate.bat` |
+| Git Bash | `source .venv/Scripts/activate` |
+
+```bash
 pip install -r requirements.txt
 python -m uvicorn app.main:app --port 8000
 ```
 
+The versions in `requirements.txt` are pinned on purpose: with torch 2.16 the
+backend stops at import because `torch.jit.script` was removed.
+
 The first run downloads CLIP ViT-L/14 (~1.6 GB) into `~/.cache/huggingface`.
+Once it is there, set `HF_HUB_OFFLINE=1` to start without contacting Hugging
+Face; otherwise start-up can wait for minutes on a poor connection.
 The GeoCLIP location encoder, its MLP head and the 100k-point GPS gallery ship
 inside the submodule. A GPU is not required: one CPU request returns both
 predictions in about eight seconds.
 
-### Frontend
+In a second terminal:
 
 ```bash
 cd frontend
@@ -66,6 +102,8 @@ Open <http://localhost:5173>. The backend must be reachable at
 `http://127.0.0.1:8000`.
 
 ### Prompt-free region proposals (optional)
+
+`demo.py setup` already does this. By hand, with the environment active:
 
 ```bash
 python backend/scripts/setup_wedetect_uni.py

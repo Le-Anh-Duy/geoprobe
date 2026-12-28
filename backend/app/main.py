@@ -1,13 +1,13 @@
 import io
 import json
-import os
-import tempfile
 import threading
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
-from PIL import Image
+from fastapi.staticfiles import StaticFiles
+from PIL import Image, ImageOps
 
 from . import geo_utils, intervention, wedetect_proposals
 from .geoclip_loader import get_model, predict_cached, warm_gallery_cache
@@ -70,7 +70,9 @@ app = FastAPI(title="GeoCLIP attention-intervention sandbox", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173"],
+    # Any local port: Vite moves to 5174 when 5173 is taken, and a browser
+    # treats localhost and 127.0.0.1 as different origins.
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1):\d+",
     allow_methods=["*"],
     allow_headers=["*"],
 )
@@ -110,7 +112,9 @@ def proposal_info():
 def _decode_image(image_bytes: bytes) -> Image.Image:
     try:
         with Image.open(io.BytesIO(image_bytes)) as source:
-            return source.convert("RGB")
+            # Browsers display phone photographs upright using the EXIF tag, so
+            # regions are drawn on the upright image; decode it the same way.
+            return ImageOps.exif_transpose(source).convert("RGB")
     except Exception as exc:  # noqa: BLE001 -- Pillow exposes several decode errors
         raise HTTPException(422, f"Invalid image: {exc}") from exc
 
@@ -194,8 +198,8 @@ def proposals(
     )
 
 
-def _run(model, image_path: str, top_k: int, ground_truth: dict | None) -> RunResult:
-    top_gps, top_prob = predict_cached(model, image_path, top_k)
+def _run(model, image: Image.Image, top_k: int, ground_truth: dict | None) -> RunResult:
+    top_gps, top_prob = predict_cached(model, image, top_k)
     predictions = [
         PredictionItem(lat=float(gps[0]), lon=float(gps[1]), prob=float(p))
         for gps, p in zip(top_gps, top_prob)
@@ -231,28 +235,23 @@ def evaluate_proposals(
     except (json.JSONDecodeError, ValueError, TypeError) as exc:
         raise HTTPException(422, f"Malformed layer_configs/ground_truth: {exc}") from exc
 
-    image_bytes = image.file.read()
-    pil_image = _decode_image(image_bytes)
+    pil_image = _decode_image(image.file.read())
     proposer, raw, items, masks, grid = _prepare_proposals(
         pil_image, score_threshold, iou_threshold, proposal_top_k
     )
     model = get_model()
 
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-        tmp.write(image_bytes)
-        tmp_path = tmp.name
-
-    try:
-        with _predict_lock:
+    with _predict_lock:
+        try:
             _state.layer_ab = {}
             _state.in_region_mask = None
-            baseline = _run(model, tmp_path, top_k, ground_truth_parsed)
+            baseline = _run(model, pil_image, top_k, ground_truth_parsed)
 
             evaluations = []
             for item, patch_mask in zip(items, masks):
                 _state.layer_ab = layer_configs_parsed
                 _state.in_region_mask = patch_mask
-                run = _run(model, tmp_path, top_k, ground_truth_parsed)
+                run = _run(model, pil_image, top_k, ground_truth_parsed)
                 improvement = None
                 if baseline.top1_distance_km is not None and run.top1_distance_km is not None:
                     improvement = baseline.top1_distance_km - run.top1_distance_km
@@ -263,11 +262,9 @@ def evaluate_proposals(
                         distance_improvement_km=improvement,
                     )
                 )
-    finally:
-        if _state is not None:
+        finally:
             _state.layer_ab = {}
             _state.in_region_mask = None
-        os.unlink(tmp_path)
 
     return ProposalEvaluationResponse(
         baseline=baseline,
@@ -301,31 +298,25 @@ def predict(
     except (json.JSONDecodeError, ValueError, TypeError) as e:
         raise HTTPException(422, f"Malformed regions/layer_configs/ground_truth: {e}")
 
-    image_bytes = image.file.read()
-    orig_w, orig_h = Image.open(io.BytesIO(image_bytes)).size
+    pil_image = _decode_image(image.file.read())
+    orig_w, orig_h = pil_image.size
 
     model = get_model()
     grid = intervention.grid_size(model.image_encoder.CLIP)
     in_region_mask = intervention.build_in_region_mask(regions_parsed, orig_w, orig_h, grid)
 
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tmp:
-        tmp.write(image_bytes)
-        tmp_path = tmp.name
-
-    try:
-        with _predict_lock:
+    with _predict_lock:
+        try:
             _state.layer_ab = {}
             _state.in_region_mask = None
-            baseline = _run(model, tmp_path, top_k, ground_truth_parsed)
+            baseline = _run(model, pil_image, top_k, ground_truth_parsed)
 
             _state.layer_ab = layer_configs_parsed
             _state.in_region_mask = in_region_mask
-            intervened = _run(model, tmp_path, top_k, ground_truth_parsed)
-
+            intervened = _run(model, pil_image, top_k, ground_truth_parsed)
+        finally:
             _state.layer_ab = {}
             _state.in_region_mask = None
-    finally:
-        os.unlink(tmp_path)
 
     return PredictResponse(
         baseline=baseline,
@@ -333,3 +324,10 @@ def predict(
         in_region_patch_count=int(in_region_mask.sum().item()),
         grid_size=grid,
     )
+
+
+# With `npm run build` done, the backend also serves the UI, so a demonstration
+# needs one process and one address. Mounted last so the API routes win.
+_FRONTEND_DIST = Path(__file__).resolve().parents[2] / "frontend" / "dist"
+if _FRONTEND_DIST.is_dir():
+    app.mount("/", StaticFiles(directory=_FRONTEND_DIST, html=True), name="frontend")

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import ImageRegionSelector from './components/ImageRegionSelector'
 import LayerControls from './components/LayerControls'
 import ProposalEvaluation from './components/ProposalEvaluation'
@@ -45,6 +45,9 @@ function App() {
   const [proposalLoading, setProposalLoading] = useState(false)
   const [proposalSummary, setProposalSummary] = useState(null)
   const [proposalTopK, setProposalTopK] = useState(20)
+  const [scoreThreshold, setScoreThreshold] = useState('0.4')
+  // Kept as typed text: coercing on every key press would swallow the dot in 0.05.
+  const threshold = scoreThreshold === '' ? 0.4 : Math.min(1, Math.max(0, Number(scoreThreshold)))
   const [proposalEvaluation, setProposalEvaluation] = useState(null)
   const [evaluationLoading, setEvaluationLoading] = useState(false)
   const [layerConfigs, setLayerConfigs] = useState({})
@@ -79,7 +82,12 @@ function App() {
     }
   }, [modelInfo])
 
-  const groundTruth = gtLat !== '' && gtLon !== '' ? { lat: parseFloat(gtLat), lon: parseFloat(gtLon) } : null
+  // Memoised so that unrelated state changes do not redraw and re-fit the map.
+  const groundTruth = useMemo(() => {
+    const lat = parseFloat(gtLat)
+    const lon = parseFloat(gtLon)
+    return Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null
+  }, [gtLat, gtLon])
   const selectedProposalRegions = proposals
     .filter((proposal) => selectedProposalIndexes.includes(proposal.index))
     .map((proposal) => proposal.region)
@@ -87,6 +95,8 @@ function App() {
 
   function handleImageChange(file) {
     setImage(file)
+    setResult(null) // the old result belongs to the previous image
+    setError(null)
     setProposals([])
     setSelectedProposalIndexes([])
     setProposalSummary(null)
@@ -107,7 +117,7 @@ function App() {
     setProposalLoading(true)
     setError(null)
     try {
-      const response = await generateProposals({ image, topK: proposalTopK })
+      const response = await generateProposals({ image, scoreThreshold: threshold, topK: proposalTopK })
       setProposals(response.proposals)
       setSelectedProposalIndexes([])
       setProposalSummary(response)
@@ -144,7 +154,7 @@ function App() {
     setEvaluationLoading(true)
     setError(null)
     try {
-      const response = await evaluateProposals({ image, layerConfigs, groundTruth, topK, proposalTopK })
+      const response = await evaluateProposals({ image, layerConfigs, groundTruth, topK, scoreThreshold: threshold, proposalTopK })
       setProposalEvaluation(response)
       setProposals(response.evaluations.map((item) => item.proposal))
       setProposalSummary(response)
@@ -234,6 +244,17 @@ function App() {
                   onChange={(event) => setProposalTopK(Math.min(1000, Math.max(1, parseInt(event.target.value, 10) || 20)))}
                 />
               </label>
+              <label className="proposal-limit">
+                <span>Objectness threshold</span>
+                <input
+                  type="number"
+                  min="0"
+                  max="1"
+                  step="0.05"
+                  value={scoreThreshold}
+                  onChange={(event) => setScoreThreshold(event.target.value)}
+                />
+              </label>
               <button type="button" className="ghost-button proposal-button" onClick={handleGenerateProposals} disabled={proposalLoading}>
                 {proposalLoading ? 'Running WeDetect-Uni…' : 'Generate WeDetect-Uni proposals'}
               </button>
@@ -305,7 +326,9 @@ function App() {
         </section>
       </div>
 
-      <ResultsPanel result={result} groundTruth={groundTruth} onSave={handleSaveRun} saved={resultSaved} />
+      {result && (
+        <ResultsPanel result={result} groundTruth={groundTruth} onSave={handleSaveRun} saved={resultSaved} />
+      )}
       <ProposalEvaluation result={proposalEvaluation} onSelect={selectEvaluatedProposal} />
       <SavedRuns runs={savedRuns} onDelete={handleDeleteRun} />
     </div>

@@ -1,15 +1,20 @@
+# Pinned to the releases current when this repository was last changed. Python
+# 3.11 to 3.14; on a Mac, Apple silicon with macOS 14 or newer.
+# Do not raise torch to 2.16 or later: it removed torch.jit.script, which the
+# GeoCLIP submodule uses, and the backend then stops at import.
 --extra-index-url https://download.pytorch.org/whl/cpu
-torch
-torchvision
-transformers
-fastapi
-uvicorn[standard]
-pillow
-pandas
-numpy
-geopy
-python-multipart
-tqdm
-huggingface-hub
-onnx
-onnxruntime
+torch==2.10.0
+torchvision==0.25.0
+transformers==5.22.1
+fastapi==0.162.0
+uvicorn[standard]==0.54.0
+pillow==12.3.0
+pandas==3.1.0
+numpy==2.4.6
+geopy==2.5.0
+python-multipart==0.0.32
+tqdm==4.70.1
+huggingface-hub==2.4.0
+onnx==1.23.2
+onnxruntime==1.31.1
+onnxscript==0.7.2
