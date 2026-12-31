@@ -1,13 +1,17 @@
 import io
 import json
+import logging
+import os
 import threading
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
+from starlette.types import ASGIApp, Receive, Scope, Send
 
 from . import geo_utils, intervention, wedetect_proposals
 from .geoclip_loader import get_model, predict_cached, warm_gallery_cache
@@ -22,6 +26,8 @@ from .schemas import (
     RunResult,
 )
 
+_public_host = os.environ.get("GEOPROBE_PUBLIC_HOST") == "1"
+_public_image_pixels = 24_000_000
 _state = None  # intervention.InterventionState, set once the model finishes loading
 # ponytail: single global lock serializes requests against the shared
 # InterventionState instead of making it request-scoped; fine for a local
@@ -50,7 +56,8 @@ def _load_model_background():
         warm_gallery_cache(model)  # pay the 100K-point gallery pass once here, not on the first request
         _set_status("ready")
     except Exception as e:  # noqa: BLE001 -- surface any load failure to the UI
-        _set_status("error", str(e))
+        logging.getLogger(__name__).exception("GeoProbe failed to load the model")
+        _set_status("error", "Model is unavailable" if _public_host else str(e))
 
 
 def _require_ready():
@@ -67,6 +74,34 @@ async def lifespan(app: FastAPI):
 
 
 app = FastAPI(title="GeoCLIP attention-intervention sandbox", lifespan=lifespan)
+
+
+class LimitConcurrentUploads:
+    def __init__(self, app: ASGIApp):
+        self.app = app
+        self.slots = threading.BoundedSemaphore(3)
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send):
+        if scope["type"] != "http" or scope["method"] != "POST":
+            await self.app(scope, receive, send)
+            return
+        # Reserve a slot before FastAPI parses the multipart body.
+        if not self.slots.acquire(blocking=False):
+            response = JSONResponse(
+                {"detail": "GeoProbe is busy. Try again in a few seconds."},
+                status_code=429,
+                headers={"Retry-After": "5"},
+            )
+            await response(scope, receive, send)
+            return
+        try:
+            await self.app(scope, receive, send)
+        finally:
+            self.slots.release()
+
+
+if _public_host:
+    app.add_middleware(LimitConcurrentUploads)
 
 app.add_middleware(
     CORSMiddleware,
@@ -106,15 +141,24 @@ def model_info():
 @app.get("/proposal-info")
 def proposal_info():
     """Report whether the optional visual-only WeDetect-Uni export is ready."""
-    return wedetect_proposals.get_proposer().info()
+    info = wedetect_proposals.get_proposer().info()
+    if _public_host:
+        info.pop("model_path", None)
+    return info
 
 
 def _decode_image(image_bytes: bytes) -> Image.Image:
     try:
         with Image.open(io.BytesIO(image_bytes)) as source:
+            if _public_host and source.width * source.height > _public_image_pixels:
+                raise HTTPException(413, "Image exceeds 24 megapixels")
             # Browsers display phone photographs upright using the EXIF tag, so
             # regions are drawn on the upright image; decode it the same way.
             return ImageOps.exif_transpose(source).convert("RGB")
+    except HTTPException:
+        raise
+    except Image.DecompressionBombError as exc:
+        raise HTTPException(413, "Image dimensions are too large") from exc
     except Exception as exc:  # noqa: BLE001 -- Pillow exposes several decode errors
         raise HTTPException(422, f"Invalid image: {exc}") from exc
 
@@ -135,7 +179,8 @@ def _prepare_proposals(
             top_k=top_k,
         )
     except wedetect_proposals.WeDetectUnavailable as exc:
-        raise HTTPException(503, str(exc)) from exc
+        detail = "WeDetect region proposals are unavailable" if _public_host else str(exc)
+        raise HTTPException(503, detail) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 

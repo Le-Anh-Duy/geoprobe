@@ -1,0 +1,18 @@
+[Unit]
+Description=GeoProbe backend
+
+[Service]
+WorkingDirectory=%h/.local/share/geoprobe-host/current/backend
+Environment=HF_HUB_OFFLINE=1
+Environment=GEOPROBE_PUBLIC_HOST=1
+Environment=OMP_NUM_THREADS=6
+Environment=MKL_NUM_THREADS=6
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=%h/.local/share/geoprobe-host/current/backend/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 8000 --log-level warning
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target

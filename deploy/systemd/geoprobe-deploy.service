@@ -1,0 +1,10 @@
+[Unit]
+Description=Deploy GeoProbe after successful main branch CI
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 %h/.local/share/geoprobe-host/pull-deploy.py
+TimeoutStartSec=25min
+Nice=10
+NoNewPrivileges=yes
+UMask=0077

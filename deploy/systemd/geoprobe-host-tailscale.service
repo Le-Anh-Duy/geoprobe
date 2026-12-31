@@ -1,0 +1,14 @@
+[Unit]
+Description=Tailscale for GeoProbe Funnel
+Wants=geoprobe-proxy.service
+After=geoprobe-proxy.service
+
+[Service]
+ExecStart=%h/.local/share/geoprobe-host/tailscaled --tun=userspace-networking --socket=%t/geoprobe-tailscale.sock --statedir=%h/.local/state/geoprobe-host --port=0
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target
