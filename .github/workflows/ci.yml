@@ -37,10 +37,10 @@ jobs:
           python-version: '3.14'
       - name: Build frontend and verify predictions on the demo image
         run: python demo.py setup --skip-proposals
-      - name: Check frontend and runtime dependencies
+      - name: Lint frontend and audit npm dependencies
         working-directory: frontend
         run: |
           npm run lint
-          npm audit --omit=dev --audit-level=high
+          npm audit --audit-level=high
       - name: Check Python dependencies
         run: backend/.venv/bin/python -m pip check

@@ -34,10 +34,6 @@ http://:8081 {
 		respond @other_methods 405
 		respond @cross_site 403
 
-		basic_auth argon2id GeoProbe {
-			import {$GEOPROBE_ACCOUNTS}
-		}
-
 		request_body {
 			max_size 11MiB
 		}

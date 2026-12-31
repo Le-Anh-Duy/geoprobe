@@ -4,6 +4,7 @@ Description=GeoProbe backend
 [Service]
 WorkingDirectory=%h/.local/share/geoprobe-host/current/backend
 Environment=HF_HUB_OFFLINE=1
+Environment=GEOPROBE_PUBLIC_HOST=1
 Environment=OMP_NUM_THREADS=6
 Environment=MKL_NUM_THREADS=6
 Environment=PYTHONDONTWRITEBYTECODE=1

@@ -1,21 +1,14 @@
 # GeoProbe host operations
 
-Tailscale Funnel terminates public HTTPS and sends traffic to Caddy on `127.0.0.1:8081`. Caddy requires a password, caps request bodies at 11 MiB, blocks cross-site POSTs and hides the FastAPI documentation. The backend listens on `127.0.0.1:8000`. Keep Funnel pointed at Caddy when changing the deployment.
+Tailscale Funnel terminates public HTTPS and sends traffic to Caddy on `127.0.0.1:8081`. Anyone with the URL can use GeoProbe. Caddy caps request bodies at 11 MiB, blocks cross-site POSTs and hides the FastAPI documentation. The backend listens on `127.0.0.1:8000`. In public host mode it accepts up to three concurrent POSTs and rejects images over 24 megapixels. Keep Funnel pointed at Caddy when changing the deployment.
 
-The `systemd/` units assume the Node, Caddy and Tailscale binaries are under `~/.local/share/geoprobe-host`. The `current` symlink in that directory selects the backend release. The Caddyfile and hashed accounts file are under `~/.config/geoprobe-host`. The accounts file is private to the host user and has one `username hash` entry per line.
-
-## Rotate the demo password
-
-Run the following on the host. Caddy prompts for the new password. Store the resulting hash next to the username in `accounts.caddy`, then restart `geoprobe-proxy.service`. Keep the plaintext password out of Git and terminal command arguments.
-
-```sh
-~/.local/share/geoprobe-host/caddy hash-password --algorithm argon2id
-systemctl --user restart geoprobe-proxy.service
-```
+The `systemd/` units assume the Node, Caddy and Tailscale binaries are under `~/.local/share/geoprobe-host`. The `current` symlink in that directory selects the backend release. The Caddyfile is at `~/.config/geoprobe-host/Caddyfile`.
 
 ## CI and deployment
 
 GitHub Actions builds GeoProbe, checks dependencies and validates the predictions from the repository's demo image. The host's `geoprobe-deploy.timer` polls GitHub every ten minutes. Deployment requires a successful push run of `ci.yml` for the exact current `main` commit in `Le-Anh-Duy/geoprobe`. Branches and pull requests can run CI without triggering deployment.
+
+Anyone who can merge or push to `main` can change code that runs under the host user's account, including the CI workflow that approves it. Repository administrators should restrict direct pushes and require reviews for `main` if more collaborators get write access.
 
 The host stages each eligible commit with its own Python environment and runs the sample prediction offline. It then switches the `current` symlink and checks the live backend. A failed restart or health check returns to the previous release. The host keeps the current and previous managed releases. The host's deploy script and systemd configuration are installed separately from application releases.
 
