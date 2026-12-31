@@ -1,0 +1,54 @@
+{
+	admin off
+	auto_https off
+	servers {
+		timeouts {
+			read_header 5s
+			read_body 30s
+			idle 30s
+		}
+	}
+}
+
+http://:8081 {
+	bind 127.0.0.1
+
+	header {
+		Strict-Transport-Security "max-age=86400"
+		X-Content-Type-Options nosniff
+		X-Frame-Options DENY
+		Referrer-Policy no-referrer
+		Cache-Control no-store
+		-Server
+	}
+
+	@docs path /docs /docs/* /redoc /redoc/* /openapi.json
+	@cross_site {
+		method POST
+		header Sec-Fetch-Site cross-site
+	}
+	@other_methods not method GET HEAD POST
+
+	route {
+		respond @docs 404
+		respond @other_methods 405
+		respond @cross_site 403
+
+		basic_auth argon2id GeoProbe {
+			import {$GEOPROBE_ACCOUNTS}
+		}
+
+		request_body {
+			max_size 11MiB
+		}
+
+		reverse_proxy 127.0.0.1:8000 {
+			header_up -Authorization
+			header_down -Server
+			transport http {
+				dial_timeout 3s
+				response_header_timeout 60s
+			}
+		}
+	}
+}

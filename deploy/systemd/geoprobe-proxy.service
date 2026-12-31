@@ -1,0 +1,15 @@
+[Unit]
+Description=GeoProbe authenticated HTTP proxy
+Wants=geoprobe-host-web.service
+After=geoprobe-host-web.service
+
+[Service]
+Environment=GEOPROBE_ACCOUNTS=%h/.config/geoprobe-host/accounts.caddy
+ExecStart=%h/.local/share/geoprobe-host/caddy run --config %h/.config/geoprobe-host/Caddyfile --adapter caddyfile
+Restart=on-failure
+RestartSec=3s
+NoNewPrivileges=yes
+UMask=0077
+
+[Install]
+WantedBy=default.target
