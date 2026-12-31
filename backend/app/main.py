@@ -141,7 +141,10 @@ def model_info():
 @app.get("/proposal-info")
 def proposal_info():
     """Report whether the optional visual-only WeDetect-Uni export is ready."""
-    return wedetect_proposals.get_proposer().info()
+    info = wedetect_proposals.get_proposer().info()
+    if _public_host:
+        info.pop("model_path", None)
+    return info
 
 
 def _decode_image(image_bytes: bytes) -> Image.Image:
@@ -176,7 +179,8 @@ def _prepare_proposals(
             top_k=top_k,
         )
     except wedetect_proposals.WeDetectUnavailable as exc:
-        raise HTTPException(503, str(exc)) from exc
+        detail = "WeDetect region proposals are unavailable" if _public_host else str(exc)
+        raise HTTPException(503, detail) from exc
     except ValueError as exc:
         raise HTTPException(422, str(exc)) from exc
 
