@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import L from 'leaflet'
 import 'leaflet/dist/leaflet.css'
 import markerIcon from 'leaflet/dist/images/marker-icon.png'
@@ -11,7 +11,23 @@ import { reverseGeocode } from '../geocode'
 delete L.Icon.Default.prototype._getIconUrl
 L.Icon.Default.mergeOptions({ iconUrl: markerIcon, iconRetinaUrl: markerIcon2x, shadowUrl: markerShadow })
 
-function PredictionRow({ p, rank }) {
+const RUNS = {
+  baseline: { label: 'Baseline', color: '#2563eb' },
+  intervention: { label: 'Intervention', color: '#dc2626' },
+}
+
+const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas'
+const OVERVIEW = { padding: [40, 40], maxZoom: 8 }
+// Close enough to read the town and its surroundings, with room to zoom further
+// by hand (the grey canvas stops at 16).
+const FOCUS_ZOOM = 12
+
+function motion() {
+  const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  return reduced ? { animate: false } : { duration: 1.2 }
+}
+
+function PredictionRow({ p, rank, selected, onSelect }) {
   // undefined = still looking up, null = no provider could answer (show the
   // coordinates alone), string = a place name.
   const [place, setPlace] = useState(undefined)
@@ -28,17 +44,19 @@ function PredictionRow({ p, rank }) {
 
   return (
     <li>
-      <span className="place-name">
-        #{rank + 1} {place === undefined ? <em className="place-loading">looking up location…</em> : place}
-      </span>
-      <span className="coords">
-        {p.lat.toFixed(4)}, {p.lon.toFixed(4)} · p={p.prob.toFixed(4)}
-      </span>
+      <button type="button" className="prediction" aria-pressed={selected} title="Show on map" onClick={onSelect}>
+        <span className="place-name">
+          #{rank + 1} {place === undefined ? <em className="place-loading">looking up location…</em> : place}
+        </span>
+        <span className="coords">
+          {p.lat.toFixed(4)}, {p.lon.toFixed(4)} · p={p.prob.toFixed(4)}
+        </span>
+      </button>
     </li>
   )
 }
 
-function RunColumn({ title, accent, run }) {
+function RunColumn({ title, accent, run, selectedRank, onSelect }) {
   if (!run) return null
   return (
     <div className={`run-column run-column-${accent}`}>
@@ -59,7 +77,7 @@ function RunColumn({ title, accent, run }) {
       )}
       <ol className="predictions">
         {run.predictions.map((p, i) => (
-          <PredictionRow key={i} p={p} rank={i} />
+          <PredictionRow key={i} p={p} rank={i} selected={i === selectedRank} onSelect={() => onSelect(i)} />
         ))}
       </ol>
     </div>
@@ -71,71 +89,145 @@ function RunColumn({ title, accent, run }) {
 function markerStyle(color, rank) {
   return {
     color,
+    weight: 3,
     radius: Math.max(10 - rank * 1.5, 4),
     fillOpacity: Math.max(0.85 - rank * 0.15, 0.25),
     opacity: Math.max(0.85 - rank * 0.15, 0.25),
   }
 }
 
+// Built from text nodes: the place name comes from an outside service.
+function popupContent(run, rank, p) {
+  const root = document.createElement('div')
+  const line = (tag, text) => {
+    const el = root.appendChild(document.createElement(tag))
+    el.textContent = text
+    return el
+  }
+  line('strong', `${RUNS[run].label} #${rank + 1}`).style.color = RUNS[run].color
+  const place = line('div', 'Looking up location…')
+  place.className = 'popup-place'
+  line('div', `p=${p.prob.toFixed(4)} · ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`).className = 'popup-coords'
+  return { root, place }
+}
+
 export default function ResultsPanel({ result, groundTruth, onSave, saved }) {
   const mapInstance = useRef(null)
+  const markers = useRef({}) // run -> circle markers, by rank
+  const points = useRef([])
+  const popup = useRef(null) // the popup of the selected prediction, if any
+  // Remembers which result it was made on, so a new one starts unselected.
+  const [selection, setSelection] = useState(null)
+  const selected = selection?.result === result && selection?.groundTruth === groundTruth ? selection : null
 
-  // Callback ref, not useRef+useEffect(,[]): the map <div> below only exists
-  // in the DOM once a result has arrived (see the early `return null`
-  // before first predict), so a mount-once effect would fire while the ref
-  // was still null and never get a second chance -- the map silently never
-  // initialized. A callback ref fires whenever the node actually attaches,
-  // whenever that happens to be.
-  function attachMap(node) {
-    if (!node || mapInstance.current) return
-    mapInstance.current = L.map(node).setView([20, 0], 2)
+  // Callback ref, not useRef+useEffect(,[]): it fires whenever the map <div>
+  // actually attaches, so the map cannot miss its chance to initialise. It has
+  // to stay stable, or React would tear the map down on every render.
+  const attachMap = useCallback((node) => {
+    const map = L.map(node).setView([20, 0], 2)
+    mapInstance.current = map
     // tile.openstreetmap.org is unreachable on some networks and CARTO's free
     // basemap now stamps "API KEY REQUIRED" across every tile. Esri's light
     // grey canvas needs no key, stays reachable, and keeps the baseline and
-    // intervention markers legible against it. Note the {z}/{y}/{x} order.
-    L.tileLayer(
-      'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}',
-      { attribution: 'Tiles &copy; Esri', maxZoom: 16 },
-    ).addTo(mapInstance.current)
+    // intervention markers legible against it. Its place names are a separate
+    // layer: without it a zoomed-in map is nameless grey. Note the {z}/{y}/{x}
+    // order.
+    L.tileLayer(`${TILES}/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}`, {
+      attribution: 'Tiles &copy; Esri',
+      maxZoom: 16,
+    }).addTo(map)
+    L.tileLayer(`${TILES}/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}`, { maxZoom: 16 }).addTo(map)
+    return () => {
+      popup.current = null
+      mapInstance.current = null
+      map.remove()
+    }
+  }, [])
+
+  function resetMarkerStyles() {
+    for (const run of Object.keys(RUNS)) {
+      markers.current[run]?.forEach((marker, rank) => marker.setStyle(markerStyle(RUNS[run].color, rank)))
+    }
   }
+
+  function selectPrediction(run, rank) {
+    const map = mapInstance.current
+    const p = result[run].predictions[rank]
+    const marker = markers.current[run]?.[rank]
+    if (!map || !marker) return
+
+    setSelection({ result, groundTruth, run, rank })
+    resetMarkerStyles()
+    marker.setStyle({ weight: 6, opacity: 1, fillOpacity: 0.9 }).bringToFront().closeTooltip()
+
+    // autoPan would fight the flight below, which already centres the point.
+    const { root, place } = popupContent(run, rank, p)
+    const label = L.popup({ autoPan: false, offset: [0, -4] }).setLatLng([p.lat, p.lon]).setContent(root)
+    label.on('remove', () => {
+      if (popup.current !== label) return // replaced by another selection
+      popup.current = null
+      resetMarkerStyles()
+      setSelection(null)
+    })
+    popup.current = label
+    label.openOn(map)
+    reverseGeocode(p.lat, p.lon).then((name) => {
+      place.textContent = name ?? 'Place name unavailable'
+      if (popup.current === label) label.update()
+    })
+
+    map.flyTo([p.lat, p.lon], Math.max(map.getZoom(), FOCUS_ZOOM), motion())
+    // Only matters where the map is stacked with the lists and off screen.
+    map.getContainer().scrollIntoView?.({ block: 'nearest', behavior: 'smooth' })
+  }
+
+  function showAll() {
+    const map = mapInstance.current
+    if (!map || !points.current.length) return
+    map.closePopup()
+    map.flyToBounds(points.current, { ...OVERVIEW, ...motion() })
+  }
+
+  // The markers outlive a render, so they reach the current handler by ref.
+  const select = useRef(selectPrediction)
+  useEffect(() => {
+    select.current = selectPrediction
+  })
 
   useEffect(() => {
     const map = mapInstance.current
     if (!map || !result) return
 
+    popup.current = null
+    map.stop()
+    map.closePopup()
     map.eachLayer((layer) => {
       if (layer instanceof L.Marker || layer instanceof L.CircleMarker) map.removeLayer(layer)
     })
 
-    const points = []
+    points.current = []
 
     if (groundTruth) {
       const marker = L.marker([groundTruth.lat, groundTruth.lon]).bindTooltip('Ground truth').addTo(map)
       reverseGeocode(groundTruth.lat, groundTruth.lon).then((name) => name && marker.setTooltipContent(`Ground truth — ${name}`))
-      points.push([groundTruth.lat, groundTruth.lon])
+      points.current.push([groundTruth.lat, groundTruth.lon])
     }
 
-    result.baseline.predictions.forEach((p, rank) => {
-      const marker = L.circleMarker([p.lat, p.lon], markerStyle('#2563eb', rank))
-        .bindTooltip(`Baseline #${rank + 1} (p=${p.prob.toFixed(3)})`)
-        .addTo(map)
-      reverseGeocode(p.lat, p.lon).then((name) =>
-        name && marker.setTooltipContent(`Baseline #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
-      )
-      points.push([p.lat, p.lon])
-    })
+    for (const [run, { label, color }] of Object.entries(RUNS)) {
+      markers.current[run] = result[run].predictions.map((p, rank) => {
+        const marker = L.circleMarker([p.lat, p.lon], markerStyle(color, rank))
+          .bindTooltip(`${label} #${rank + 1} (p=${p.prob.toFixed(3)})`)
+          .on('click', () => select.current(run, rank))
+          .addTo(map)
+        reverseGeocode(p.lat, p.lon).then((name) =>
+          name && marker.setTooltipContent(`${label} #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
+        )
+        points.current.push([p.lat, p.lon])
+        return marker
+      })
+    }
 
-    result.intervention.predictions.forEach((p, rank) => {
-      const marker = L.circleMarker([p.lat, p.lon], markerStyle('#dc2626', rank))
-        .bindTooltip(`Intervention #${rank + 1} (p=${p.prob.toFixed(3)})`)
-        .addTo(map)
-      reverseGeocode(p.lat, p.lon).then((name) =>
-        name && marker.setTooltipContent(`Intervention #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
-      )
-      points.push([p.lat, p.lon])
-    })
-
-    if (points.length) map.fitBounds(points, { padding: [40, 40], maxZoom: 8 })
+    if (points.current.length) map.fitBounds(points.current, OVERVIEW)
   }, [result, groundTruth])
 
   if (!result) return null
@@ -153,12 +245,31 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved }) {
           </button>
         </div>
       </div>
-      <div className="results-columns">
-        <RunColumn title="● Baseline" accent="blue" run={result.baseline} />
-        <RunColumn title="● Intervention" accent="red" run={result.intervention} />
+      <div className="results-body">
+        <div className="results-columns">
+          <RunColumn
+            title="● Baseline"
+            accent="blue"
+            run={result.baseline}
+            selectedRank={selected?.run === 'baseline' ? selected.rank : null}
+            onSelect={(rank) => selectPrediction('baseline', rank)}
+          />
+          <RunColumn
+            title="● Intervention"
+            accent="red"
+            run={result.intervention}
+            selectedRank={selected?.run === 'intervention' ? selected.rank : null}
+            onSelect={(rank) => selectPrediction('intervention', rank)}
+          />
+        </div>
+        <div className="map-frame">
+          <div ref={attachMap} className="map" />
+          <button type="button" className="map-reset" onClick={showAll}>
+            Show all points
+          </button>
+        </div>
       </div>
-      <div ref={attachMap} className="map" />
-      <p className="hint">Click or hover over a map point to see its rank and place name.</p>
+      <p className="hint">Click a result, or a point on the map, to zoom to it and see its place name.</p>
     </div>
   )
 }

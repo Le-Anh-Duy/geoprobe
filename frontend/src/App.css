@@ -29,6 +29,7 @@ body {
 }
 
 .app {
+  width: 100%;
   max-width: 1100px;
   margin: 0 auto;
   padding: 32px 24px 64px;
@@ -585,6 +586,8 @@ input:focus {
 /* Results */
 .results-panel {
   margin-top: 24px;
+  /* Wider than the page column, to give the map room, yet clear of the help link. */
+  margin-inline: min(0px, (100% - min(1480px, 100vw - 136px)) / 2);
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -592,19 +595,22 @@ input:focus {
   padding: 20px;
 }
 
-.results-columns {
-  display: flex;
+.results-body {
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 16px;
+  align-items: start;
 }
 
-@media (max-width: 820px) {
-  .results-columns {
-    flex-direction: column;
-  }
+.results-columns {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
 }
 
 .run-column {
   flex: 1;
+  min-width: 0;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   padding: 14px;
@@ -643,15 +649,50 @@ input:focus {
 
 .predictions {
   font-size: 13px;
-  padding-left: 18px;
+  list-style: none;
+  padding: 0;
   margin: 0;
 }
 
 .predictions li {
+  border-bottom: 1px dashed var(--border);
+}
+
+.prediction {
   display: flex;
   flex-direction: column;
-  padding: 5px 0;
-  border-bottom: 1px dashed var(--border);
+  width: 100%;
+  padding: 5px 8px;
+  border: none;
+  border-left: 3px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.prediction:hover {
+  background: var(--gray-bg);
+}
+
+.prediction:focus-visible,
+.map-reset:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.prediction[aria-pressed='true'] {
+  background: var(--gray-bg);
+}
+
+.run-column-blue .prediction[aria-pressed='true'] {
+  border-left-color: #2563eb;
+}
+
+.run-column-red .prediction[aria-pressed='true'] {
+  border-left-color: #dc2626;
 }
 
 .predictions li:last-child {
@@ -674,12 +715,70 @@ input:focus {
   font-size: 12px;
 }
 
+.map-frame {
+  position: sticky;
+  top: 16px;
+  /* Keeps Leaflet's high z-indexes below the page's own floating controls. */
+  isolation: isolate;
+}
+
 .map {
-  height: 340px;
-  margin-top: 16px;
+  height: clamp(420px, 100vh - 32px, 680px);
   border-radius: var(--radius-sm);
   overflow: hidden;
   border: 1px solid var(--border);
+}
+
+.map-reset {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 1000;
+  padding: 7px 12px;
+  border: 1px solid #c9ced8;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
+  color: #14171f;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.map-reset:hover {
+  background: #eef0f4;
+}
+
+.popup-place {
+  margin: 2px 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.popup-coords {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 900px) {
+  .results-body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .map-frame {
+    position: relative;
+    top: 0;
+    order: -1;
+  }
+
+  .map {
+    height: max(360px, 60vh);
+  }
+}
+
+@media (min-width: 560px) and (max-width: 900px) {
+  .results-columns {
+    flex-direction: row;
+  }
 }
 
 /* Saved runs */
