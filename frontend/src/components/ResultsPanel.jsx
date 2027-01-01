@@ -111,7 +111,7 @@ function popupContent(run, rank, p) {
   return { root, place }
 }
 
-export default function ResultsPanel({ result, groundTruth, onSave, saved }) {
+export default function ResultsPanel({ result, groundTruth, onSave, saved, saving }) {
   const mapInstance = useRef(null)
   const markers = useRef({}) // run -> circle markers, by rank
   const points = useRef([])
@@ -240,9 +240,10 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved }) {
           <span className="pill pill-gray">
             {result.in_region_patch_count}/{result.grid_size * result.grid_size} patches inside regions
           </span>
-          <button type="button" className="ghost-button" onClick={onSave} disabled={saved}>
-            {saved ? '✓ Saved' : '💾 Save for comparison'}
+          <button type="button" className="ghost-button" onClick={onSave} disabled={saved || saving}>
+            {saved ? '✓ Saved' : '💾 Save to history'}
           </button>
+          <span className="hint">Everyone who opens this page can see saved images.</span>
         </div>
       </div>
       <div className="results-body">

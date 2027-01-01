@@ -15,6 +15,9 @@ dist-ssr/
 # CLIP ViT-L/14  -> ~/.cache/huggingface
 # WeDetect-Uni   -> ~/.cache/wedetect
 
+# Runs saved in the demo, with their images
+/history/
+
 # LaTeX build artifacts
 *.aux
 *.bbl
