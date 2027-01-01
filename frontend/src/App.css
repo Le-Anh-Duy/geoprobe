@@ -215,7 +215,9 @@ body {
 
 .panel-title-actions {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: flex-end;
   gap: 8px;
 }
 
@@ -784,6 +786,18 @@ input:focus {
 /* Saved runs */
 .saved-runs {
   margin-top: 24px;
+}
+
+.panel-title-actions .hint {
+  margin: 0;
+}
+
+.saved-runs .hint {
+  margin: 0 0 12px;
+}
+
+.saved-runs .saved-runs-old {
+  margin-top: 20px;
 }
 
 .saved-runs-list {

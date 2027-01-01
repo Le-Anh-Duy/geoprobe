@@ -4,6 +4,20 @@ Tailscale Funnel terminates public HTTPS and sends traffic to Caddy on `127.0.0.
 
 The `systemd/` units assume the Node, Caddy and Tailscale binaries are under `~/.local/share/geoprobe-host`. The `current` symlink in that directory selects the backend release. The Caddyfile is at `~/.config/geoprobe-host/Caddyfile`.
 
+## Saved runs
+
+Runs saved on the page are in `~/.local/share/geoprobe-host/history`, outside the releases, so deployments do not touch them. Everyone who opens the public page can see, add and delete them. GPS position and other metadata are removed from stored images.
+
+The folder holds at most 200 runs and 2 GB, deleted runs included. Deleting a run on the page only moves it to `deleted/`; move it back to restore it, without a restart:
+
+```sh
+cd ~/.local/share/geoprobe-host/history
+ls -lt deleted
+mv deleted/1799000000000 .
+```
+
+Empty `deleted/` by hand when the page says that the history has no space left.
+
 ## CI and deployment
 
 GitHub Actions builds GeoProbe, checks dependencies and validates the predictions from the repository's demo image. The host's `geoprobe-deploy.timer` polls GitHub every ten minutes. Deployment requires a successful push run of `ci.yml` for the exact current `main` commit in `Le-Anh-Duy/geoprobe`. Branches and pull requests can run CI without triggering deployment.

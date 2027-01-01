@@ -59,6 +59,11 @@ the same as the last line. Everything is served from one address, and Hugging
 Face is not contacted at start-up, so the network at the venue does not matter.
 `setup --skip-proposals` leaves out the optional WeDetect-Uni step below.
 
+**Save to history** keeps a run with its image, regions and settings in
+`history/` on the computer that runs the backend (`GEOPROBE_HISTORY_DIR` names
+another folder). The page opens with the newest saved run, and everyone who can
+open the page sees the same history. Deleted runs move to `history/deleted/`.
+
 ### By hand, for development
 
 ```bash

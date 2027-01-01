@@ -13,7 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import geo_utils, intervention, wedetect_proposals
+from . import geo_utils, history, intervention, wedetect_proposals
 from .geoclip_loader import get_model, predict_cached, warm_gallery_cache
 from .schemas import (
     ModelInfo,
@@ -102,6 +102,12 @@ class LimitConcurrentUploads:
 
 if _public_host:
     app.add_middleware(LimitConcurrentUploads)
+app.include_router(
+    history.create_router(
+        history.HistoryStore(history.default_folder()),
+        max_pixels=_public_image_pixels if _public_host else None,
+    )
+)
 
 app.add_middleware(
     CORSMiddleware,

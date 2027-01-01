@@ -7,6 +7,7 @@ import { useRef, useState } from 'react'
 // (backend/app/intervention.py build_in_region_mask), which expects
 // fractions of the ORIGINAL uploaded image -- no extra conversion needed.
 export default function ImageRegionSelector({
+  imgSrc,
   onImageChange,
   regions,
   onRegionsChange,
@@ -15,19 +16,17 @@ export default function ImageRegionSelector({
   onToggleProposal,
 }) {
   const containerRef = useRef(null)
-  const [imgSrc, setImgSrc] = useState(null)
   const [drawing, setDrawing] = useState(null)
   const [dragOver, setDragOver] = useState(false)
 
   function loadFile(file) {
     if (!file || !file.type.startsWith('image/')) return
     onImageChange(file)
-    setImgSrc(URL.createObjectURL(file))
-    onRegionsChange([])
   }
 
   function handleFile(e) {
     loadFile(e.target.files[0])
+    e.target.value = '' // so that choosing the same file again is noticed
   }
 
   function handleDragOver(e) {
