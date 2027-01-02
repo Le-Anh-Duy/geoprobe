@@ -15,7 +15,15 @@ const isProposal = (p) =>
   isObject(p) && Number.isInteger(p.index) && isRegion(p.region) && isNumber(p.objectness) && isNumber(p.patch_count)
 const isRun = (run) =>
   isObject(run) &&
-  allOf(run.predictions, (p) => isObject(p) && isNumber(p.lat) && isNumber(p.lon) && isNumber(p.prob)) &&
+  allOf(
+    run.predictions,
+    (p) =>
+      isObject(p) &&
+      isNumber(p.lat) &&
+      isNumber(p.lon) &&
+      isNumber(p.prob) &&
+      isNumberOrNone(p.cosine), // not in every run saved before predictions had it
+  ) &&
   isNumberOrNone(run.top1_distance_km) &&
   (run.threshold_hits == null || isObject(run.threshold_hits))
 const isResult = (result) =>

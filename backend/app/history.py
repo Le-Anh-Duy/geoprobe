@@ -84,6 +84,23 @@ class HistoryStore:
     def read(self, run_id: int, name: str) -> bytes:
         return (self.folder / str(run_id) / name).read_bytes()
 
+    def ids(self) -> list[int]:
+        """Newest first."""
+        return sorted((int(run.name) for run in self._runs()), reverse=True)
+
+    def replace(self, run_id: int, files: dict[str, bytes]):
+        """Each file changes in one step, so a reader, or a server that stops
+        here, finds the old one or the new one, never a part."""
+        with self._lock:
+            run = self.folder / str(run_id)  # missing if somebody deleted it: stays deleted
+            for name, data in files.items():
+                pending = run / f"{name}.new"
+                with pending.open("wb") as file:
+                    file.write(data)
+                    file.flush()
+                    os.fsync(file.fileno())
+                pending.replace(run / name)
+
     def delete(self, run_id: int):
         with self._lock:
             self.deleted.mkdir(parents=True, exist_ok=True)

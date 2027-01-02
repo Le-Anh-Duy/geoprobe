@@ -241,7 +241,9 @@ function attachMap(node) {
 
 Component này `return null` (không render gì, kể cả div bản đồ) cho tới khi có `result` đầu tiên. Nếu dùng `useRef` + `useEffect(() => {...}, [])` (chạy đúng 1 lần lúc mount), effect đó sẽ chạy ngay ở lần mount đầu tiên — lúc mà `<div className="map">` **còn chưa tồn tại trong DOM** (vì `return null` phía trên) — nên `mapRef.current` mãi mãi là `null`, bản đồ không bao giờ khởi tạo. Đây chính là bug đã gặp và sửa. Callback ref (`ref={attachMap}`) thì khác: React tự gọi nó **mỗi khi node thực sự gắn vào DOM**, bất kể lúc đó là lần render nào — nên dù div chỉ xuất hiện ở lần render thứ N (khi `result` khác `null`), `attachMap` vẫn được gọi đúng lúc đó.
 
-Mỗi dòng của Intervention ghi vị trí của điểm đó trong danh sách baseline: `was #3`, `same`, hoặc `new` khi baseline không liệt kê nó. So theo đúng toạ độ trong gallery. Trang không hiện `prob` (softmax trên toàn bộ gallery, thường rất nhỏ và không phải xác suất đoán đúng), nhưng API và các lượt đã lưu vẫn có.
+Mỗi dòng của Intervention ghi vị trí của điểm đó trong danh sách baseline: `was #3`, `same`, hoặc `new` khi baseline không liệt kê nó. So theo đúng toạ độ trong gallery. Số bên phải mỗi dòng là `cosine` giữa embedding của ảnh và embedding của địa điểm, đúng số mà mô hình dùng để xếp hạng. Nó khác cột "Cosine" trong paper (ở đó so embedding của chính tấm ảnh trước và sau khi can thiệp). Trang không hiện `prob` (softmax của `cosine × 39,7` trên toàn bộ gallery, thường rất nhỏ và không phải xác suất đoán đúng), nhưng API và các lượt đã lưu vẫn có.
+
+Các lượt lưu trước khi có `cosine` được bổ sung khi server khởi động (`backend/app/cosine_backfill.py`): chạy lại từ ảnh và cấu hình đã lưu, chỉ ghi thêm `cosine` nếu ra đúng các địa điểm, thứ tự và `prob` cũ. Lượt nào không khớp hoặc hỏng ảnh thì giữ nguyên và trang không hiện số cho lượt đó.
 
 Marker độ mờ/kích thước giảm dần theo rank (`markerStyle`) để bản đồ đọc như "đám mây độ tin cậy" thay vì danh sách chấm phẳng.
 
