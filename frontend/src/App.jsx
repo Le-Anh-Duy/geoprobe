@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from 'react'
 import ImageRegionSelector from './components/ImageRegionSelector'
+import Help from './components/Help'
 import LayerControls from './components/LayerControls'
 import ProposalEvaluation from './components/ProposalEvaluation'
 import ResultsPanel from './components/ResultsPanel'
@@ -411,22 +412,27 @@ function App() {
               />
             </label>
           </div>
-
-          <button type="button" className="run-button" onClick={handleRun} disabled={loading}>
-            {loading ? (
-              <>
-                <span className="spinner" /> Running on CPU…
-              </>
-            ) : (
-              'Run inference'
-            )}
-          </button>
         </section>
 
         <section className="panel">
-          <div className="panel-title-row">
-            <h2 className="panel-title">3. Model attention</h2>
-            {activeLayerCount > 0 && <span className="pill pill-amber">Active layers: {activeLayerCount}</span>}
+          <div className="help-row help-title">
+            <h2 className="panel-title">3. Does the answer change?</h2>
+            <Help label="What does this show?">
+              <p>
+                Change how much the model looks at the part you marked, and see how far its answer moves. Far means the
+                answer is sensitive to this change; hardly at all means it is stable under it. Neither proves that the
+                marked part is the reason for the answer.
+              </p>
+              <p>
+                There is no best setting to look for. In the paper, settings picked on one set of photos did not make
+                the model more accurate on new ones, and layers that ranked well on the first set often did not on the
+                second.
+              </p>
+              <p>
+                To see whether the model reacts to the part you marked or to any change, mark a background area of the
+                same size and run again.
+              </p>
+            </Help>
           </div>
           {modelInfo ? (
             <LayerControls
@@ -434,7 +440,17 @@ function App() {
               layerConfigs={layerConfigs}
               onChange={setLayerConfigs}
               hasRegions={effectiveRegions.length > 0}
-            />
+            >
+              <button type="button" className="run-button" onClick={handleRun} disabled={loading}>
+                {loading ? (
+                  <>
+                    <span className="spinner" /> Running on CPU…
+                  </>
+                ) : (
+                  'See if the answer changes'
+                )}
+              </button>
+            </LayerControls>
           ) : (
             <p className="status-line">Loading model information…</p>
           )}
@@ -445,7 +461,6 @@ function App() {
         <ResultsPanel
           result={result}
           groundTruth={groundTruth}
-          gallerySize={modelInfo?.gallery_size}
           onSave={handleSaveRun}
           saved={resultSaved}
           saving={saving}

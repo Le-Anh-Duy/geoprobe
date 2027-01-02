@@ -2,19 +2,18 @@
 // patches inside the regions, b for the others. 0 changes nothing. The same
 // setting as a multiplier of the attention weight is exp(bias).
 
-// Strength 2, and these two layer choices, are the ones the paper uses. They are
-// examples to start from: none of them made the model more accurate there.
-export const STRENGTH = { min: 0.1, max: 5, step: 0.1, initial: 2 }
+// Three sizes, not a scale: a slider would suggest a best point to find. Medium
+// and the two smaller layer choices below are the values used in the paper. They
+// are examples to start from: none of them made the model more accurate there.
+export const SIZES = { Light: 1, Medium: 2, Strong: 4 }
 
 export const DIRECTIONS = {
   more: {
     label: 'Look more at my regions',
-    question: 'Does the answer follow what I marked?',
     biases: (strength) => [strength, -strength],
   },
   less: {
     label: 'Look less at my regions',
-    question: 'Does the answer hold without it?',
     biases: (strength) => [-strength, 0],
   },
 }
@@ -46,7 +45,7 @@ export function describe(layerConfigs, numLayers) {
   const strength = biases && Math.abs(biases[0])
   const choice = layerChoices(numLayers).find((c) => c.layers.join() === layers.join())
   const direction =
-    biases && choice && strength >= STRENGTH.min && strength <= STRENGTH.max
+    biases && choice && Object.values(SIZES).includes(strength)
       ? Object.keys(DIRECTIONS).find((key) => {
           const [a, b] = DIRECTIONS[key].biases(strength)
           return a === biases[0] && b === biases[1]

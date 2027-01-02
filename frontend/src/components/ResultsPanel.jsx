@@ -5,7 +5,6 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import { reverseGeocode } from '../geocode'
-import Help from './Help'
 
 // Leaflet guesses its icon URLs from the stylesheet path, which a bundler
 // rewrites; without this the ground-truth pin is a broken image.
@@ -17,15 +16,22 @@ const RUNS = {
   intervention: { label: 'Intervention', note: 'with your attention settings', color: '#dc2626' },
 }
 
-// How many times more a place gets than if the model split its score evenly
-// over the gallery. null while the size of the gallery is unknown.
-function timesEven(prob, gallerySize) {
-  return gallerySize ? `${(prob * gallerySize).toLocaleString('en-US', { maximumSignificantDigits: 3 })}×` : null
+// Where each guess stood in the baseline's list: a rank, or null if it was not
+// there. The gallery holds some points more than once, so the second copy of a
+// point is matched with the second copy in the baseline.
+function baselineRanks(baseline, predictions) {
+  const taken = new Set()
+  return predictions.map((p) => {
+    const rank = baseline.findIndex((q, i) => !taken.has(i) && q.lat === p.lat && q.lon === p.lon)
+    if (rank < 0) return null
+    taken.add(rank)
+    return rank
+  })
 }
 
-function scoreText(prob, gallerySize) {
-  const times = timesEven(prob, gallerySize)
-  return times ? `${times} an even guess, p=${prob.toFixed(4)}` : `p=${prob.toFixed(4)}`
+function changeText(rank, before) {
+  if (before === null) return 'new'
+  return before === rank ? 'same' : `was #${before + 1}`
 }
 
 const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas'
@@ -39,7 +45,7 @@ function motion() {
   return reduced ? { animate: false } : { duration: 1.2 }
 }
 
-function PredictionRow({ p, rank, gallerySize, selected, onSelect }) {
+function PredictionRow({ p, rank, change, selected, onSelect }) {
   // undefined = still looking up, null = no provider could answer (show the
   // coordinates alone), string = a place name.
   const [place, setPlace] = useState(undefined)
@@ -60,17 +66,18 @@ function PredictionRow({ p, rank, gallerySize, selected, onSelect }) {
         <span className="place-name">
           #{rank + 1} {place === undefined ? <em className="place-loading">looking up location…</em> : place}
         </span>
-        <span className="score">{timesEven(p.prob, gallerySize)}</span>
+        {change && <span className="change">{change}</span>}
         <span className="coords">
-          {p.lat.toFixed(4)}, {p.lon.toFixed(4)} · p={p.prob.toFixed(4)}
+          {p.lat.toFixed(4)}, {p.lon.toFixed(4)}
         </span>
       </button>
     </li>
   )
 }
 
-function RunColumn({ name, accent, run, gallerySize, selectedRank, onSelect }) {
+function RunColumn({ name, accent, run, baseline, selectedRank, onSelect }) {
   if (!run) return null
+  const before = baseline && baselineRanks(baseline.predictions, run.predictions)
   return (
     <div className={`run-column run-column-${accent}`}>
       <h4>
@@ -91,19 +98,14 @@ function RunColumn({ name, accent, run, gallerySize, selectedRank, onSelect }) {
           ))}
         </div>
       )}
-      {gallerySize && (
-        <div className="score-head">
-          <span>Best guesses</span>
-          <span>vs. even guess</span>
-        </div>
-      )}
+      {before && <p className="change-head">vs. baseline</p>}
       <ol className="predictions">
         {run.predictions.map((p, i) => (
           <PredictionRow
             key={i}
             p={p}
             rank={i}
-            gallerySize={gallerySize}
+            change={before && changeText(i, before[i])}
             selected={i === selectedRank}
             onSelect={() => onSelect(i)}
           />
@@ -126,7 +128,7 @@ function markerStyle(color, rank) {
 }
 
 // Built from text nodes: the place name comes from an outside service.
-function popupContent(run, rank, p, gallerySize) {
+function popupContent(run, rank, p) {
   const root = document.createElement('div')
   const line = (tag, text) => {
     const el = root.appendChild(document.createElement(tag))
@@ -136,7 +138,6 @@ function popupContent(run, rank, p, gallerySize) {
   line('strong', `${RUNS[run].label} #${rank + 1}`).style.color = RUNS[run].color
   const place = line('div', 'Looking up location…')
   place.className = 'popup-place'
-  line('div', scoreText(p.prob, gallerySize)).className = 'popup-coords'
   line('div', `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`).className = 'popup-coords'
   return { root, place }
 }
@@ -172,35 +173,19 @@ function MapLegend({ hasGroundTruth }) {
   )
 }
 
-function ScoreGuide({ gallerySize }) {
-  const places = gallerySize ? `${gallerySize.toLocaleString('en-US')} places` : 'all the places it knows'
-  return (
-    <div className="score-guide help-row">
-      <span>
-        <strong>p is not the chance that the answer is right.</strong> It is one place’s share of a score split over{' '}
-        {places}, so it is usually small.
-      </span>
-      <Help label="How do I read the scores?">
-        {gallerySize && (
-          <p>
-            If the model had no idea, each of the {places} would get p={(1 / gallerySize).toLocaleString('en-US', { maximumSignificantDigits: 2, maximumFractionDigits: 10 })}.{' '}
-            <strong>1,000×</strong> means a place got 1,000 times that.
-          </p>
-        )}
-        <p>
-          Places close to each other share the score too: several guesses in one city each get a part of it. So compare
-          the ranking, and the baseline with the intervention, rather than p alone.
-        </p>
-        <p>
-          If the best guesses move far between the two lists, the answer is sensitive to this change of attention. That
-          alone does not prove that the marked region is the reason for the answer.
-        </p>
-      </Help>
-    </div>
-  )
+// How far the best guess moved, without judging it: a move says that the answer
+// is sensitive to the change, not that it got better or what explains it.
+function Outcome({ result }) {
+  const before = result.baseline.predictions[0]
+  const after = result.intervention.predictions[0]
+  if (!before || !after) return null
+  const km = L.latLng(before.lat, before.lon).distanceTo([after.lat, after.lon]) / 1000
+  let text = 'The answer stayed the same.'
+  if (km > 0) text = `The answer moved ${km < 1 ? 'less than 1' : Math.round(km).toLocaleString('en-US')} km.`
+  return <p className="outcome">{text}</p>
 }
 
-export default function ResultsPanel({ result, groundTruth, gallerySize, onSave, saved, saving }) {
+export default function ResultsPanel({ result, groundTruth, onSave, saved, saving }) {
   const mapInstance = useRef(null)
   const markers = useRef({}) // run -> circle markers, by rank
   const points = useRef([])
@@ -250,7 +235,7 @@ export default function ResultsPanel({ result, groundTruth, gallerySize, onSave,
     marker.setStyle({ weight: 6, opacity: 1, fillOpacity: 0.9 }).bringToFront().closeTooltip()
 
     // autoPan would fight the flight below, which already centres the point.
-    const { root, place } = popupContent(run, rank, p, gallerySize)
+    const { root, place } = popupContent(run, rank, p)
     const label = L.popup({ autoPan: false, offset: [0, -4] }).setLatLng([p.lat, p.lon]).setContent(root)
     label.on('remove', () => {
       if (popup.current !== label) return // replaced by another selection
@@ -279,10 +264,8 @@ export default function ResultsPanel({ result, groundTruth, gallerySize, onSave,
 
   // The markers outlive a render, so they reach the current handler by ref.
   const select = useRef(selectPrediction)
-  const score = useRef(null)
   useEffect(() => {
     select.current = selectPrediction
-    score.current = (prob) => scoreText(prob, gallerySize)
   })
 
   useEffect(() => {
@@ -308,7 +291,7 @@ export default function ResultsPanel({ result, groundTruth, gallerySize, onSave,
       markers.current[run] = result[run].predictions.map((p, rank) => {
         let place = ''
         const marker = L.circleMarker([p.lat, p.lon], markerStyle(color, rank))
-          .bindTooltip(() => `${label} #${rank + 1}${place} (${score.current(p.prob)})`)
+          .bindTooltip(() => `${label} #${rank + 1}${place}`)
           .on('click', () => select.current(run, rank))
           .addTo(map)
         reverseGeocode(p.lat, p.lon).then((name) => {
@@ -338,14 +321,13 @@ export default function ResultsPanel({ result, groundTruth, gallerySize, onSave,
           <span className="hint">Everyone who opens this page can see saved images.</span>
         </div>
       </div>
-      <ScoreGuide gallerySize={gallerySize} />
+      <Outcome result={result} />
       <div className="results-body">
         <div className="results-columns">
           <RunColumn
             name="baseline"
             accent="blue"
             run={result.baseline}
-            gallerySize={gallerySize}
             selectedRank={selected?.run === 'baseline' ? selected.rank : null}
             onSelect={(rank) => selectPrediction('baseline', rank)}
           />
@@ -353,7 +335,7 @@ export default function ResultsPanel({ result, groundTruth, gallerySize, onSave,
             name="intervention"
             accent="red"
             run={result.intervention}
-            gallerySize={gallerySize}
+            baseline={result.baseline}
             selectedRank={selected?.run === 'intervention' ? selected.rank : null}
             onSelect={(rank) => selectPrediction('intervention', rank)}
           />
