@@ -6,6 +6,7 @@ class ModelInfo(BaseModel):
     grid_size: int  # patches per side (e.g. 16 -> 256 patch tokens)
     patch_size: int
     image_size: int
+    gallery_size: int  # GPS points that share the softmax behind `prob`
 
 
 class Region(BaseModel):

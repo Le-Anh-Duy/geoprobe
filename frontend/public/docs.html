@@ -27,12 +27,17 @@
       <ol>
         <li>Upload an image and drag over it to draw one or more regions of interest.</li>
         <li>Optionally enter ground-truth latitude and longitude to measure prediction error.</li>
-        <li>Set <code>a</code> for patches inside the regions and <code>b</code> for patches outside them on any attention layer.</li>
+        <li>Choose whether the model should look more or less at the regions, and how strongly. <strong>Advanced</strong> sets <code>a</code> (patches inside the regions) and <code>b</code> (patches outside) on each attention layer.</li>
         <li>Run inference, then compare the baseline and intervention predictions in the list and map. Click a result to zoom the map to it.</li>
       </ol>
 
       <h2>Parameters</h2>
       <p>The values are additive attention-logit biases. Positive values attract attention, negative values repel it, and <code>a = b = 0</code> leaves a layer unchanged. Equivalent scale is <code>exp(bias)</code>.</p>
+
+      <p>No layer or strength is known in advance to work best, so settings are found by trying. In the paper, the ones that looked best on one set of photos did not make the model more accurate on new ones.</p>
+
+      <h2>Scores</h2>
+      <p>The model splits a total score of 1 over all the places in its gallery, about 100,000. <code>p</code> is one place's share, so it is usually small, and it is not the chance that the answer is right. <strong>1,000&times;</strong> means that the place got 1,000 times what an even split would give it. Places close to each other share the score, so compare the ranking, and the baseline with the intervention.</p>
 
       <h2>History</h2>
       <p><strong>Save to history</strong> keeps the image, regions, proposals, layer settings, ground truth and result on the computer that runs GeoProbe. The page opens with the newest saved run, and <strong>Open</strong> continues from an older one. Everyone who opens this page sees and can delete the same history, so do not save private photographs.</p>

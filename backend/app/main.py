@@ -141,6 +141,7 @@ def model_info():
         grid_size=intervention.grid_size(clip),
         patch_size=cfg.patch_size,
         image_size=cfg.image_size,
+        gallery_size=len(model.gps_gallery),
     )
 
 
