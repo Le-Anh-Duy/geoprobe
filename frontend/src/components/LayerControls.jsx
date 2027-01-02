@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { DIRECTIONS, STRENGTH, describe, formatScale, layerChoices, sameOnLayers } from '../attention'
+import { DIRECTIONS, SIZES, describe, formatScale, layerChoices, sameOnLayers } from '../attention'
 import Help from './Help'
 
 const UNITS = {
@@ -63,7 +63,7 @@ function UnitHelp({ unit }) {
 
 function AdvancedTable({ numLayers, layerConfigs, onChange }) {
   const [unit, setUnit] = useState('bias')
-  const [all, setAll] = useState([STRENGTH.initial, -STRENGTH.initial])
+  const [all, setAll] = useState([SIZES.Medium, -SIZES.Medium])
 
   function setLayer(layer, side, bias) {
     onChange({ ...layerConfigs, [layer]: withSide(layerConfigs[layer] || [0, 0], side, bias) })
@@ -148,27 +148,18 @@ function AdvancedTable({ numLayers, layerConfigs, onChange }) {
   )
 }
 
-function summary({ layers, biases }, numLayers) {
-  if (!layers.length) return 'The model runs as it normally does, so both predictions will be the same.'
-  const where =
-    layers.length === numLayers
-      ? `all ${numLayers} layers`
-      : layers.length === 1
-        ? `layer ${layers[0]}`
-        : layers.length > 6
-          ? `${layers.length} layers`
-          : `layers ${layers.join(', ')}`
-  if (!biases) return `Different values on ${where}. Open Advanced to see them.`
-  const side = (bias) => (bias === 0 ? 'unchanged' : `×${formatScale(bias)}`)
-  return `On ${where}, attention is ${side(biases[0])} inside your regions and ${side(biases[1])} outside, before the model rescales it to add up to 1.`
-}
-
-export default function LayerControls({ numLayers, layerConfigs, onChange, hasRegions }) {
+export default function LayerControls({ numLayers, layerConfigs, onChange, hasRegions, children }) {
   const current = describe(layerConfigs, numLayers)
   const choices = layerChoices(numLayers)
   // What the strength and layer controls return to after "No change".
-  const [last, setLast] = useState({ strength: STRENGTH.initial, choice: 'all' })
+  const [last, setLast] = useState({ strength: SIZES.Medium, choice: 'all' })
   const { strength, choice } = current.direction ? current : last
+
+  let note = null
+  if (current.layers.length && !current.direction) note = 'Custom settings, from Advanced.'
+  else if (current.direction && choice !== 'all') {
+    note = `Set in Advanced: ${choices.find((c) => c.id === choice).label.toLowerCase()}.`
+  }
 
   function apply(changes) {
     const next = { direction: current.direction, strength, choice, ...changes }
@@ -179,11 +170,8 @@ export default function LayerControls({ numLayers, layerConfigs, onChange, hasRe
 
   return (
     <div className="layer-controls">
-      <p className="explain">
-        Choose how the model should treat the regions you marked, then run it and see whether its answer moves.
-      </p>
       <div className="presets" role="group" aria-label="Attention to your regions">
-        {Object.entries(DIRECTIONS).map(([key, { label, question }]) => (
+        {Object.entries(DIRECTIONS).map(([key, { label }]) => (
           <button
             key={key}
             type="button"
@@ -191,8 +179,7 @@ export default function LayerControls({ numLayers, layerConfigs, onChange, hasRe
             aria-pressed={current.direction === key}
             onClick={() => apply({ direction: key })}
           >
-            <strong>{label}</strong>
-            <span>{question}</span>
+            {label}
           </button>
         ))}
         <button
@@ -201,27 +188,43 @@ export default function LayerControls({ numLayers, layerConfigs, onChange, hasRe
           aria-pressed={current.layers.length === 0}
           onClick={() => apply({ direction: null })}
         >
-          <strong>No change</strong>
-          <span>The original model</span>
+          No change
         </button>
       </div>
 
-      <fieldset className="preset-options" disabled={!current.direction}>
-        <label>
-          <span>Strength</span>
-          <input
-            type="range"
-            min={STRENGTH.min}
-            max={STRENGTH.max}
-            step={STRENGTH.step}
-            value={strength}
-            onChange={(e) => apply({ strength: Number(e.target.value) })}
-          />
-          <output>{strength}</output>
-        </label>
-        <label>
+      <div className="sizes" role="group" aria-label="Size of the change">
+        {Object.entries(SIZES).map(([label, size]) => (
+          <button
+            key={label}
+            type="button"
+            aria-pressed={current.direction !== null && strength === size}
+            disabled={!current.direction}
+            onClick={() => apply({ strength: size })}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {note && <p className="preset-summary">{note}</p>}
+      {current.layers.length > 0 && !hasRegions && (
+        <p className="preset-warning">Mark a region on the image first.</p>
+      )}
+
+      {children}
+
+      <details className="advanced">
+        <summary>
+          Advanced: set each of the {numLayers} layers by hand
+          {current.layers.length > 0 && ` (${current.layers.length} changed)`}
+        </summary>
+        <label className="layer-choice">
           <span>Where</span>
-          <select value={choice} onChange={(e) => apply({ choice: e.target.value })}>
+          <select
+            value={choice}
+            disabled={!current.direction}
+            onChange={(e) => apply({ choice: e.target.value })}
+          >
             {choices.map(({ id, label }) => (
               <option key={id} value={id}>
                 {label}
@@ -229,24 +232,6 @@ export default function LayerControls({ numLayers, layerConfigs, onChange, hasRe
             ))}
           </select>
         </label>
-      </fieldset>
-
-      <p className="preset-summary">
-        {current.layers.length > 0 && !current.direction && <strong>Custom settings. </strong>}
-        {summary(current, numLayers)}
-      </p>
-      {current.layers.length > 0 && !hasRegions && (
-        <p className="preset-warning">Mark a region on the image first. Without one, the whole image counts as outside.</p>
-      )}
-
-      <p className="explain explain-note">
-        <strong>Which setting is best?</strong> Nobody knows in advance, so this page is for trying things out. In the
-        paper, the layers and strength that looked best on one set of photos did not make the model more accurate on new
-        ones.
-      </p>
-
-      <details className="advanced">
-        <summary>Advanced: set each of the {numLayers} layers by hand</summary>
         <AdvancedTable numLayers={numLayers} layerConfigs={layerConfigs} onChange={onChange} />
       </details>
     </div>

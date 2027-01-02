@@ -172,13 +172,24 @@ function MapLegend({ hasGroundTruth }) {
   )
 }
 
+// How far the best guess moved, without judging it: a move says that the answer
+// is sensitive to the change, not that it got better or what explains it.
+function Outcome({ result }) {
+  const before = result.baseline.predictions[0]
+  const after = result.intervention.predictions[0]
+  if (!before || !after) return null
+  const km = L.latLng(before.lat, before.lon).distanceTo([after.lat, after.lon]) / 1000
+  let text = 'The answer stayed the same.'
+  if (km > 0) text = `The answer moved ${km < 1 ? 'less than 1' : Math.round(km).toLocaleString('en-US')} km.`
+  return <p className="outcome">{text}</p>
+}
+
 function ScoreGuide({ gallerySize }) {
   const places = gallerySize ? `${gallerySize.toLocaleString('en-US')} places` : 'all the places it knows'
   return (
     <div className="score-guide help-row">
       <span>
-        <strong>p is not the chance that the answer is right.</strong> It is one place’s share of a score split over{' '}
-        {places}, so it is usually small.
+        <strong>p</strong> is a share of {places}, not the chance of being right.
       </span>
       <Help label="How do I read the scores?">
         {gallerySize && (
@@ -192,8 +203,8 @@ function ScoreGuide({ gallerySize }) {
           the ranking, and the baseline with the intervention, rather than p alone.
         </p>
         <p>
-          If the best guesses move far between the two lists, the answer is sensitive to this change of attention. That
-          alone does not prove that the marked region is the reason for the answer.
+          To see whether the model reacts to the part you marked or to any change, mark a background area of the same
+          size and run again.
         </p>
       </Help>
     </div>
@@ -338,6 +349,7 @@ export default function ResultsPanel({ result, groundTruth, gallerySize, onSave,
           <span className="hint">Everyone who opens this page can see saved images.</span>
         </div>
       </div>
+      <Outcome result={result} />
       <ScoreGuide gallerySize={gallerySize} />
       <div className="results-body">
         <div className="results-columns">

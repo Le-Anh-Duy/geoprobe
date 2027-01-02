@@ -27,14 +27,14 @@
       <ol>
         <li>Upload an image and drag over it to draw one or more regions of interest.</li>
         <li>Optionally enter ground-truth latitude and longitude to measure prediction error.</li>
-        <li>Choose whether the model should look more or less at the regions, and how strongly. <strong>Advanced</strong> sets <code>a</code> (patches inside the regions) and <code>b</code> (patches outside) on each attention layer.</li>
-        <li>Run inference, then compare the baseline and intervention predictions in the list and map. Click a result to zoom the map to it.</li>
+        <li>Choose whether the model should look more or less at the regions, and by how much: light, medium or strong. There is no best setting to look for. <strong>Advanced</strong> sets <code>a</code> (patches inside the regions) and <code>b</code> (patches outside) on each attention layer.</li>
+        <li>Press <strong>See if the answer changes</strong>, then compare the baseline and intervention predictions in the list and map. Click a result to zoom the map to it. A best guess that moves far is sensitive to this change; one that stays is stable under this setting. Neither shows that the answer got better, or that the marked part explains it.</li>
       </ol>
 
       <h2>Parameters</h2>
       <p>The values are additive attention-logit biases. Positive values attract attention, negative values repel it, and <code>a = b = 0</code> leaves a layer unchanged. Equivalent scale is <code>exp(bias)</code>.</p>
 
-      <p>No layer or strength is known in advance to work best, so settings are found by trying. In the paper, the ones that looked best on one set of photos did not make the model more accurate on new ones.</p>
+      <p>We do not know a separate role for each layer. In the paper, the settings that looked best on one set of photos did not make the model more accurate on new ones.</p>
 
       <h2>Scores</h2>
       <p>The model splits a total score of 1 over all the places in its gallery, about 100,000. <code>p</code> is one place's share, so it is usually small, and it is not the chance that the answer is right. <strong>1,000&times;</strong> means that the place got 1,000 times what an even split would give it. Places close to each other share the score, so compare the ranking, and the baseline with the intervention.</p>

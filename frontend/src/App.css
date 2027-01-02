@@ -512,23 +512,14 @@ input:focus {
   text-align: left;
 }
 
-.explain {
-  margin: 0 0 12px;
-  color: var(--text-muted);
-  font-size: 13px;
-  line-height: 1.5;
-}
-
 .presets {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 8px;
 }
 
-.preset {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
+.preset,
+.sizes button {
   padding: 10px 12px;
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);
@@ -536,58 +527,68 @@ input:focus {
   color: var(--text);
   font: inherit;
   font-size: 13px;
+  font-weight: 600;
   line-height: 1.35;
-  text-align: left;
   cursor: pointer;
 }
 
-.preset span {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.preset:hover {
+.preset:hover,
+.sizes button:hover:not(:disabled) {
   border-color: var(--primary);
 }
 
-.preset[aria-pressed='true'] {
+.preset[aria-pressed='true'],
+.sizes button[aria-pressed='true'] {
   border-color: var(--primary);
   background: #eff6ff;
   box-shadow: inset 0 0 0 1px var(--primary);
 }
 
-.preset-options {
+/* Joined, so that it reads as one choice and not as columns under the presets */
+.sizes {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px 20px;
-  margin: 14px 0 0;
-  padding: 0;
-  border: none;
-  font-size: 13px;
+  margin-top: 12px;
 }
 
-.preset-options:disabled {
+.sizes button {
+  padding: 7px 18px;
+  border-radius: 0;
+}
+
+.sizes button + button {
+  margin-left: -1px;
+}
+
+.sizes button:first-child {
+  border-radius: var(--radius-sm) 0 0 var(--radius-sm);
+}
+
+.sizes button:last-child {
+  border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+}
+
+.sizes button[aria-pressed='true'],
+.sizes button:hover:not(:disabled) {
+  position: relative;
+}
+
+.sizes button:disabled {
   opacity: 0.5;
+  cursor: default;
 }
 
-.preset-options label {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.preset-options label > span {
+.layer-choice > span {
   color: var(--text-muted);
   font-weight: 600;
 }
 
-.preset-options input {
-  accent-color: var(--primary);
-}
-
-.preset-options output {
-  min-width: 24px;
-  font-variant-numeric: tabular-nums;
+.layer-choice {
+  margin-top: 12px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
 }
 
 .preset-summary,
@@ -602,18 +603,22 @@ input:focus {
   font-weight: 600;
 }
 
-.explain-note {
-  margin: 14px 0;
-  padding: 10px 12px;
-  border-radius: var(--radius-sm);
-  background: var(--surface-2);
-}
-
 .advanced > summary {
   color: var(--text-muted);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.advanced {
+  margin-top: 16px;
+}
+
+.outcome {
+  margin: 0 0 8px;
+  text-align: left;
+  font-size: 18px;
+  font-weight: 700;
 }
 
 .layer-advanced {
@@ -626,6 +631,14 @@ input:focus {
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+.help-title {
+  margin-bottom: 12px;
+}
+
+.help-title .panel-title {
+  margin: 0;
 }
 
 .help-button {
@@ -650,6 +663,7 @@ input:focus {
 }
 
 .preset:focus-visible,
+.sizes button:focus-visible,
 .help-button:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;

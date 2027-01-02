@@ -219,11 +219,13 @@ Kéo-thả: `onDragOver` phải gọi `e.preventDefault()` — mặc định tr�
 
 ### 5.2. Chỉnh a/b — `LayerControls.jsx`
 
-Phần mở sẵn chỉ có ba lựa chọn (chú ý vùng nhiều hơn, ít hơn, không đổi), độ mạnh và nhóm layer. Chúng chỉ ghi ra cùng một bảng a/b, và `attention.js` đọc ngược bảng đó để mô tả cả lần chạy đã lưu. Bảng đầy đủ nằm trong mục *Advanced*.
+Phần mở sẵn chỉ có ba lựa chọn (chú ý vùng nhiều hơn, ít hơn, không đổi) và ba mức Light, Medium, Strong (bias 1, 2, 4), không dùng thanh trượt để khỏi gợi ý là có một điểm tốt nhất cần tìm; chọn nhóm layer nằm trong *Advanced*. Chúng chỉ ghi ra cùng một bảng a/b, và `attention.js` đọc ngược bảng đó để mô tả cả lần chạy đã lưu. Bảng đầy đủ nằm trong mục *Advanced*.
 
 Mỗi layer là 1 hàng, gồm 2 cặp slider+number cho bias `a`/`b`. State luôn lưu bias dưới dạng `{layerIdx: [a, b]}` và gửi thẳng lên backend qua `layer_configs`. Chế độ “Scale tương đương” chỉ đổi cách nhập/hiển thị bằng `scale = exp(bias)` và `bias = log(scale)`; đổi chế độ không đổi prediction.
 
 ### 5.3. Kết quả + bản đồ — `ResultsPanel.jsx`
+
+Câu ở đầu kết quả (`Outcome`) chỉ nói điểm đoán đầu dời bao nhiêu km hay đứng yên, không nói tốt lên hay xấu đi.
 
 Dùng Leaflet.js thuần (không qua react-leaflet, đỡ 1 dependency). Điểm hay ho về React ở đây là **callback ref** thay vì `useRef` + `useEffect(..., [])`:
 

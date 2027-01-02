@@ -14,7 +14,7 @@ Baseline prediction: **Hanalei, Kauai** — `22.1980, -159.6219`.
 
 Draw a rectangle over the centre of the image, about `x=0.30 y=0.30 w=0.40
 h=0.40`, which lands 64 of the 256 patches inside the region. With `a=+2` and
-`b=-2` (choose *Look more at my regions* at strength 2, or set layers one by one under *Advanced*):
+`b=-2` (choose *Look more at my regions* at *Medium*, or set layers one by one under *Advanced*):
 
 | Active layers | Prediction | Shift |
 |---|---|---:|
