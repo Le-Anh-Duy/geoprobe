@@ -5,6 +5,7 @@ import markerIcon from 'leaflet/dist/images/marker-icon.png'
 import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png'
 import markerShadow from 'leaflet/dist/images/marker-shadow.png'
 import { reverseGeocode } from '../geocode'
+import Help from './Help'
 
 // Leaflet guesses its icon URLs from the stylesheet path, which a bundler
 // rewrites; without this the ground-truth pin is a broken image.
@@ -12,8 +13,19 @@ delete L.Icon.Default.prototype._getIconUrl
 L.Icon.Default.mergeOptions({ iconUrl: markerIcon, iconRetinaUrl: markerIcon2x, shadowUrl: markerShadow })
 
 const RUNS = {
-  baseline: { label: 'Baseline', color: '#2563eb' },
-  intervention: { label: 'Intervention', color: '#dc2626' },
+  baseline: { label: 'Baseline', note: 'the original model', color: '#2563eb' },
+  intervention: { label: 'Intervention', note: 'with your attention settings', color: '#dc2626' },
+}
+
+// How many times more a place gets than if the model split its score evenly
+// over the gallery. null while the size of the gallery is unknown.
+function timesEven(prob, gallerySize) {
+  return gallerySize ? `${(prob * gallerySize).toLocaleString('en-US', { maximumSignificantDigits: 3 })}×` : null
+}
+
+function scoreText(prob, gallerySize) {
+  const times = timesEven(prob, gallerySize)
+  return times ? `${times} an even guess, p=${prob.toFixed(4)}` : `p=${prob.toFixed(4)}`
 }
 
 const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas'
@@ -27,7 +39,7 @@ function motion() {
   return reduced ? { animate: false } : { duration: 1.2 }
 }
 
-function PredictionRow({ p, rank, selected, onSelect }) {
+function PredictionRow({ p, rank, gallerySize, selected, onSelect }) {
   // undefined = still looking up, null = no provider could answer (show the
   // coordinates alone), string = a place name.
   const [place, setPlace] = useState(undefined)
@@ -48,6 +60,7 @@ function PredictionRow({ p, rank, selected, onSelect }) {
         <span className="place-name">
           #{rank + 1} {place === undefined ? <em className="place-loading">looking up location…</em> : place}
         </span>
+        <span className="score">{timesEven(p.prob, gallerySize)}</span>
         <span className="coords">
           {p.lat.toFixed(4)}, {p.lon.toFixed(4)} · p={p.prob.toFixed(4)}
         </span>
@@ -56,11 +69,14 @@ function PredictionRow({ p, rank, selected, onSelect }) {
   )
 }
 
-function RunColumn({ title, accent, run, selectedRank, onSelect }) {
+function RunColumn({ name, accent, run, gallerySize, selectedRank, onSelect }) {
   if (!run) return null
   return (
     <div className={`run-column run-column-${accent}`}>
-      <h4>{title}</h4>
+      <h4>
+        ● {RUNS[name].label}
+        <span className="run-note">{RUNS[name].note}</span>
+      </h4>
       {run.top1_distance_km != null && (
         <p className="distance">
           Distance from ground truth: <strong>{run.top1_distance_km.toFixed(1)} km</strong>
@@ -75,9 +91,22 @@ function RunColumn({ title, accent, run, selectedRank, onSelect }) {
           ))}
         </div>
       )}
+      {gallerySize && (
+        <div className="score-head">
+          <span>Best guesses</span>
+          <span>vs. even guess</span>
+        </div>
+      )}
       <ol className="predictions">
         {run.predictions.map((p, i) => (
-          <PredictionRow key={i} p={p} rank={i} selected={i === selectedRank} onSelect={() => onSelect(i)} />
+          <PredictionRow
+            key={i}
+            p={p}
+            rank={i}
+            gallerySize={gallerySize}
+            selected={i === selectedRank}
+            onSelect={() => onSelect(i)}
+          />
         ))}
       </ol>
     </div>
@@ -97,7 +126,7 @@ function markerStyle(color, rank) {
 }
 
 // Built from text nodes: the place name comes from an outside service.
-function popupContent(run, rank, p) {
+function popupContent(run, rank, p, gallerySize) {
   const root = document.createElement('div')
   const line = (tag, text) => {
     const el = root.appendChild(document.createElement(tag))
@@ -107,11 +136,71 @@ function popupContent(run, rank, p) {
   line('strong', `${RUNS[run].label} #${rank + 1}`).style.color = RUNS[run].color
   const place = line('div', 'Looking up location…')
   place.className = 'popup-place'
-  line('div', `p=${p.prob.toFixed(4)} · ${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`).className = 'popup-coords'
+  line('div', scoreText(p.prob, gallerySize)).className = 'popup-coords'
+  line('div', `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`).className = 'popup-coords'
   return { root, place }
 }
 
-export default function ResultsPanel({ result, groundTruth, onSave, saved, saving }) {
+function MapLegend({ hasGroundTruth }) {
+  return (
+    <ul className="map-legend" aria-label="Map legend">
+      {Object.entries(RUNS).map(([run, { label, note, color }]) => (
+        <li key={run}>
+          <span className="legend-mark">
+            <i style={{ background: color, width: 12, height: 12 }} />
+          </span>
+          {label}: {note}
+        </li>
+      ))}
+      <li>
+        <span className="legend-mark">
+          {[12, 9, 6].map((size, i) => (
+            <i key={size} style={{ background: '#6b7280', width: size, height: size, opacity: 1 - i * 0.25 }} />
+          ))}
+        </span>
+        Bigger, darker dot: higher rank
+      </li>
+      {hasGroundTruth && (
+        <li>
+          <span className="legend-mark">
+            <img src={markerIcon} alt="" />
+          </span>
+          Ground truth: the real location
+        </li>
+      )}
+    </ul>
+  )
+}
+
+function ScoreGuide({ gallerySize }) {
+  const places = gallerySize ? `${gallerySize.toLocaleString('en-US')} places` : 'all the places it knows'
+  return (
+    <div className="score-guide help-row">
+      <span>
+        <strong>p is not the chance that the answer is right.</strong> It is one place’s share of a score split over{' '}
+        {places}, so it is usually small.
+      </span>
+      <Help label="How do I read the scores?">
+        {gallerySize && (
+          <p>
+            If the model had no idea, each of the {places} would get p={(1 / gallerySize).toLocaleString('en-US', { maximumSignificantDigits: 2, maximumFractionDigits: 10 })}.{' '}
+            <strong>1,000×</strong> means a place got 1,000 times that.
+          </p>
+        )}
+        <p>
+          Places close to each other share the score too: several guesses in one city each get a part of it. So compare
+          the ranking, and the baseline with the intervention, rather than p alone.
+        </p>
+        <p>
+          If the best guesses move far between the two lists, the answer is sensitive to this change of attention. That
+          alone does not prove that the marked region is the reason for the answer.
+        </p>
+      </Help>
+    </div>
+  )
+}
+
+export default function ResultsPanel({ result, groundTruth, gallerySize, onSave, saved, saving }) {
   const mapInstance = useRef(null)
   const markers = useRef({}) // run -> circle markers, by rank
   const points = useRef([])
@@ -161,7 +250,7 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved, savin
     marker.setStyle({ weight: 6, opacity: 1, fillOpacity: 0.9 }).bringToFront().closeTooltip()
 
     // autoPan would fight the flight below, which already centres the point.
-    const { root, place } = popupContent(run, rank, p)
+    const { root, place } = popupContent(run, rank, p, gallerySize)
     const label = L.popup({ autoPan: false, offset: [0, -4] }).setLatLng([p.lat, p.lon]).setContent(root)
     label.on('remove', () => {
       if (popup.current !== label) return // replaced by another selection
@@ -190,8 +279,10 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved, savin
 
   // The markers outlive a render, so they reach the current handler by ref.
   const select = useRef(selectPrediction)
+  const score = useRef(null)
   useEffect(() => {
     select.current = selectPrediction
+    score.current = (prob) => scoreText(prob, gallerySize)
   })
 
   useEffect(() => {
@@ -215,13 +306,14 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved, savin
 
     for (const [run, { label, color }] of Object.entries(RUNS)) {
       markers.current[run] = result[run].predictions.map((p, rank) => {
+        let place = ''
         const marker = L.circleMarker([p.lat, p.lon], markerStyle(color, rank))
-          .bindTooltip(`${label} #${rank + 1} (p=${p.prob.toFixed(3)})`)
+          .bindTooltip(() => `${label} #${rank + 1}${place} (${score.current(p.prob)})`)
           .on('click', () => select.current(run, rank))
           .addTo(map)
-        reverseGeocode(p.lat, p.lon).then((name) =>
-          name && marker.setTooltipContent(`${label} #${rank + 1} — ${name} (p=${p.prob.toFixed(3)})`),
-        )
+        reverseGeocode(p.lat, p.lon).then((name) => {
+          if (name) place = ` — ${name}`
+        })
         points.current.push([p.lat, p.lon])
         return marker
       })
@@ -246,25 +338,29 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved, savin
           <span className="hint">Everyone who opens this page can see saved images.</span>
         </div>
       </div>
+      <ScoreGuide gallerySize={gallerySize} />
       <div className="results-body">
         <div className="results-columns">
           <RunColumn
-            title="● Baseline"
+            name="baseline"
             accent="blue"
             run={result.baseline}
+            gallerySize={gallerySize}
             selectedRank={selected?.run === 'baseline' ? selected.rank : null}
             onSelect={(rank) => selectPrediction('baseline', rank)}
           />
           <RunColumn
-            title="● Intervention"
+            name="intervention"
             accent="red"
             run={result.intervention}
+            gallerySize={gallerySize}
             selectedRank={selected?.run === 'intervention' ? selected.rank : null}
             onSelect={(rank) => selectPrediction('intervention', rank)}
           />
         </div>
         <div className="map-frame">
           <div ref={attachMap} className="map" />
+          <MapLegend hasGroundTruth={groundTruth != null} />
           <button type="button" className="map-reset" onClick={showAll}>
             Show all points
           </button>

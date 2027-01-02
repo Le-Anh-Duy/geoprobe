@@ -318,8 +318,8 @@ function App() {
           <StatusBadge predicting={loading} />
         </div>
         <p className="app-subtitle">
-          Draw regions of interest, tune <code>a</code>/<code>b</code> for each attention layer, and compare the result
-          with the baseline &mdash; or load prompt-free proposals from WeDetect-Uni.
+          GeoCLIP guesses where a photo was taken. Mark parts of the photo, by hand or with boxes proposed by
+          WeDetect-Uni, have the model look at them more or less, and compare its new answer with the original one.
         </p>
       </header>
 
@@ -425,11 +425,16 @@ function App() {
 
         <section className="panel">
           <div className="panel-title-row">
-            <h2 className="panel-title">3. Attention layers</h2>
+            <h2 className="panel-title">3. Model attention</h2>
             {activeLayerCount > 0 && <span className="pill pill-amber">Active layers: {activeLayerCount}</span>}
           </div>
           {modelInfo ? (
-            <LayerControls numLayers={modelInfo.num_layers} layerConfigs={layerConfigs} onChange={setLayerConfigs} />
+            <LayerControls
+              numLayers={modelInfo.num_layers}
+              layerConfigs={layerConfigs}
+              onChange={setLayerConfigs}
+              hasRegions={effectiveRegions.length > 0}
+            />
           ) : (
             <p className="status-line">Loading model information…</p>
           )}
@@ -437,7 +442,14 @@ function App() {
       </div>
 
       {result && (
-        <ResultsPanel result={result} groundTruth={groundTruth} onSave={handleSaveRun} saved={resultSaved} saving={saving} />
+        <ResultsPanel
+          result={result}
+          groundTruth={groundTruth}
+          gallerySize={modelInfo?.gallery_size}
+          onSave={handleSaveRun}
+          saved={resultSaved}
+          saving={saving}
+        />
       )}
       <ProposalEvaluation result={proposalEvaluation} onSelect={selectEvaluatedProposal} />
       <SavedRuns

@@ -508,11 +508,180 @@ input:focus {
 }
 
 /* Layer controls */
-.layer-controls-header {
+.layer-controls {
+  text-align: left;
+}
+
+.explain {
+  margin: 0 0 12px;
+  color: var(--text-muted);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.presets {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+}
+
+.preset {
   display: flex;
-  justify-content: space-between;
+  flex-direction: column;
+  gap: 4px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.preset span {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.preset:hover {
+  border-color: var(--primary);
+}
+
+.preset[aria-pressed='true'] {
+  border-color: var(--primary);
+  background: #eff6ff;
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.preset-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 20px;
+  margin: 14px 0 0;
+  padding: 0;
+  border: none;
+  font-size: 13px;
+}
+
+.preset-options:disabled {
+  opacity: 0.5;
+}
+
+.preset-options label {
+  display: flex;
   align-items: center;
+  gap: 8px;
+}
+
+.preset-options label > span {
+  color: var(--text-muted);
+  font-weight: 600;
+}
+
+.preset-options input {
+  accent-color: var(--primary);
+}
+
+.preset-options output {
+  min-width: 24px;
+  font-variant-numeric: tabular-nums;
+}
+
+.preset-summary,
+.preset-warning {
+  margin: 12px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.preset-warning {
+  color: var(--amber);
+  font-weight: 600;
+}
+
+.explain-note {
+  margin: 14px 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+}
+
+.advanced > summary {
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.layer-advanced {
+  margin-top: 12px;
+}
+
+/* Help: the explanation opens below the row that holds the "?" */
+.help-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-button {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 1px solid #9aa3b2;
+  border-radius: 50%;
+  background: var(--surface);
+  color: var(--text-muted);
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.help-button:hover,
+.help-button[aria-expanded='true'] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.preset:focus-visible,
+.help-button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.help-panel {
+  order: 1;
+  flex-basis: 100%;
+  padding: 10px 12px;
+  border-left: 3px solid var(--primary);
+  border-radius: 4px;
+  background: #eff6ff;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
+.help-panel p + p {
+  margin-top: 6px;
+}
+
+.layer-controls-header {
   margin-bottom: 10px;
+}
+
+.layer-controls-header .hint {
+  margin: 0;
+}
+
+.layer-controls-header .ghost-button {
+  margin-left: auto;
 }
 
 .layer-all {
@@ -521,10 +690,6 @@ input:focus {
   align-items: center;
   gap: 10px;
   margin-bottom: 10px;
-}
-
-.layer-all input {
-  width: 64px;
 }
 
 .layer-table {
@@ -576,16 +741,33 @@ input:focus {
 
 .ab-field input[type="range"] {
   flex: 1;
+  min-width: 0;
   accent-color: var(--primary);
 }
 
-.ab-number {
-  width: 52px;
+/* No spin buttons: they take the room of two digits. */
+input[type="number"].ab-number {
+  width: 62px;
   padding: 3px 5px;
   font-size: 12px;
+  appearance: textfield;
+}
+
+.ab-number::-webkit-inner-spin-button,
+.ab-number::-webkit-outer-spin-button {
+  margin: 0;
+  appearance: none;
 }
 
 /* Results */
+.score-guide {
+  margin-bottom: 14px;
+  color: var(--text);
+  font-size: 13px;
+  line-height: 1.5;
+  text-align: left;
+}
+
 .results-panel {
   margin-top: 24px;
   /* Wider than the page column, to give the map room, yet clear of the help link. */
@@ -624,6 +806,13 @@ input:focus {
   font-size: 14px;
 }
 
+.run-note {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .run-column-blue h4 {
   color: #2563eb;
 }
@@ -660,9 +849,19 @@ input:focus {
   border-bottom: 1px dashed var(--border);
 }
 
-.prediction {
+.score-head {
   display: flex;
-  flex-direction: column;
+  justify-content: space-between;
+  padding: 0 8px 4px 11px;
+  color: var(--text-muted);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.prediction {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
   width: 100%;
   padding: 5px 8px;
   border: none;
@@ -705,6 +904,11 @@ input:focus {
   font-weight: 600;
 }
 
+.predictions .score {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
 .predictions .place-loading {
   font-weight: 400;
   font-style: italic;
@@ -712,6 +916,7 @@ input:focus {
 }
 
 .predictions .coords {
+  grid-column: 1 / -1;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   font-size: 12px;
@@ -748,6 +953,47 @@ input:focus {
 
 .map-reset:hover {
   background: #eef0f4;
+}
+
+.map-legend {
+  position: absolute;
+  bottom: 12px;
+  left: 12px;
+  z-index: 1000;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid #c9ced8;
+  border-radius: var(--radius-sm);
+  background: rgba(255, 255, 255, 0.92);
+  color: #14171f;
+  font-size: 12px;
+  line-height: 1.6;
+  text-align: left;
+  list-style: none;
+  pointer-events: none;
+}
+
+.map-legend li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.legend-mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  width: 32px;
+}
+
+.legend-mark i {
+  border-radius: 50%;
+}
+
+.legend-mark img {
+  height: 18px;
 }
 
 .popup-place {
