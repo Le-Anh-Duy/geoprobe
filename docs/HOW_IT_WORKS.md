@@ -241,7 +241,7 @@ function attachMap(node) {
 
 Component này `return null` (không render gì, kể cả div bản đồ) cho tới khi có `result` đầu tiên. Nếu dùng `useRef` + `useEffect(() => {...}, [])` (chạy đúng 1 lần lúc mount), effect đó sẽ chạy ngay ở lần mount đầu tiên — lúc mà `<div className="map">` **còn chưa tồn tại trong DOM** (vì `return null` phía trên) — nên `mapRef.current` mãi mãi là `null`, bản đồ không bao giờ khởi tạo. Đây chính là bug đã gặp và sửa. Callback ref (`ref={attachMap}`) thì khác: React tự gọi nó **mỗi khi node thực sự gắn vào DOM**, bất kể lúc đó là lần render nào — nên dù div chỉ xuất hiện ở lần render thứ N (khi `result` khác `null`), `attachMap` vẫn được gọi đúng lúc đó.
 
-Mỗi dòng kết quả ghi điểm gấp bao nhiêu lần chia đều, tức `p × gallery_size` (`/model-info` trả về số điểm trong gallery). `p` là softmax trên toàn bộ gallery nên thường rất nhỏ, và không phải xác suất đoán đúng.
+Mỗi dòng của Intervention ghi vị trí của điểm đó trong danh sách baseline: `was #3`, `same`, hoặc `new` khi baseline không liệt kê nó. So theo đúng toạ độ trong gallery. Trang không hiện `prob` (softmax trên toàn bộ gallery, thường rất nhỏ và không phải xác suất đoán đúng), nhưng API và các lượt đã lưu vẫn có.
 
 Marker độ mờ/kích thước giảm dần theo rank (`markerStyle`) để bản đồ đọc như "đám mây độ tin cậy" thay vì danh sách chấm phẳng.
 

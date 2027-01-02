@@ -428,6 +428,10 @@ function App() {
                 the model more accurate on new ones, and layers that ranked well on the first set often did not on the
                 second.
               </p>
+              <p>
+                To see whether the model reacts to the part you marked or to any change, mark a background area of the
+                same size and run again.
+              </p>
             </Help>
           </div>
           {modelInfo ? (
@@ -457,7 +461,6 @@ function App() {
         <ResultsPanel
           result={result}
           groundTruth={groundTruth}
-          gallerySize={modelInfo?.gallery_size}
           onSave={handleSaveRun}
           saved={resultSaved}
           saving={saving}

@@ -615,7 +615,7 @@ input:focus {
 }
 
 .outcome {
-  margin: 0 0 8px;
+  margin: 0 0 14px;
   text-align: left;
   font-size: 18px;
   font-weight: 700;
@@ -774,14 +774,6 @@ input[type="number"].ab-number {
 }
 
 /* Results */
-.score-guide {
-  margin-bottom: 14px;
-  color: var(--text);
-  font-size: 13px;
-  line-height: 1.5;
-  text-align: left;
-}
-
 .results-panel {
   margin-top: 24px;
   /* Wider than the page column, to give the map room, yet clear of the help link. */
@@ -863,13 +855,13 @@ input[type="number"].ab-number {
   border-bottom: 1px dashed var(--border);
 }
 
-.score-head {
-  display: flex;
-  justify-content: space-between;
-  padding: 0 8px 4px 11px;
+.change-head {
+  margin: 0;
+  padding: 0 8px 4px;
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 600;
+  text-align: right;
 }
 
 .prediction {
@@ -918,9 +910,9 @@ input[type="number"].ab-number {
   font-weight: 600;
 }
 
-.predictions .score {
+.predictions .change {
+  color: var(--text-muted);
   font-weight: 600;
-  font-variant-numeric: tabular-nums;
 }
 
 .predictions .place-loading {
