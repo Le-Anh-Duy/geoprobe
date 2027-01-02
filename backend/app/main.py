@@ -3,6 +3,7 @@ import json
 import logging
 import os
 import threading
+import time
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -13,7 +14,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageOps
 from starlette.types import ASGIApp, Receive, Scope, Send
 
-from . import geo_utils, history, intervention, wedetect_proposals
+from . import cosine_backfill, geo_utils, history, intervention, wedetect_proposals
 from .geoclip_loader import get_model, predict_cached, warm_gallery_cache
 from .schemas import (
     ModelInfo,
@@ -28,6 +29,7 @@ from .schemas import (
 
 _public_host = os.environ.get("GEOPROBE_PUBLIC_HOST") == "1"
 _public_image_pixels = 24_000_000
+_history = history.HistoryStore(history.default_folder())
 _state = None  # intervention.InterventionState, set once the model finishes loading
 # ponytail: single global lock serializes requests against the shared
 # InterventionState instead of making it request-scoped; fine for a local
@@ -58,6 +60,8 @@ def _load_model_background():
     except Exception as e:  # noqa: BLE001 -- surface any load failure to the UI
         logging.getLogger(__name__).exception("GeoProbe failed to load the model")
         _set_status("error", "Model is unavailable" if _public_host else str(e))
+        return
+    cosine_backfill.fill_missing(_history, _rerun_saved)
 
 
 def _require_ready():
@@ -104,7 +108,7 @@ if _public_host:
     app.add_middleware(LimitConcurrentUploads)
 app.include_router(
     history.create_router(
-        history.HistoryStore(history.default_folder()),
+        _history,
         max_pixels=_public_image_pixels if _public_host else None,
     )
 )
@@ -251,10 +255,10 @@ def proposals(
 
 
 def _run(model, image: Image.Image, top_k: int, ground_truth: dict | None) -> RunResult:
-    top_gps, top_prob = predict_cached(model, image, top_k)
+    top_gps, top_prob, top_cosine = predict_cached(model, image, top_k)
     predictions = [
-        PredictionItem(lat=float(gps[0]), lon=float(gps[1]), prob=float(p))
-        for gps, p in zip(top_gps, top_prob)
+        PredictionItem(lat=float(gps[0]), lon=float(gps[1]), prob=float(p), cosine=float(c))
+        for gps, p, c in zip(top_gps, top_prob, top_cosine)
     ]
     result = RunResult(predictions=predictions)
     if ground_truth is not None and predictions:
@@ -263,6 +267,33 @@ def _run(model, image: Image.Image, top_k: int, ground_truth: dict | None) -> Ru
         result.top1_distance_km = dist
         result.threshold_hits = geo_utils.threshold_hits(dist)
     return result
+
+
+def _rerun_saved(image: bytes, state: dict) -> dict:
+    """Predicts again from a saved run's own image and settings.
+
+    Takes the lock for one forward pass at a time and rests before each, so a
+    visitor who presses run meanwhile waits for one pass at most.
+    """
+    model = get_model()
+    pil_image = _decode_image(image)
+    regions = state["regions"] + [
+        proposal["region"] for proposal in state["proposals"] if proposal["index"] in state["selectedProposalIndexes"]
+    ]
+    mask = intervention.build_in_region_mask(regions, *pil_image.size, intervention.grid_size(model.image_encoder.CLIP))
+    layer_configs = {int(layer): tuple(ab) for layer, ab in state["layerConfigs"].items()}
+    runs = {}
+    for name, layer_ab in (("baseline", {}), ("intervention", layer_configs)):
+        time.sleep(0.5)
+        with _predict_lock:
+            try:
+                _state.layer_ab = layer_ab
+                _state.in_region_mask = mask
+                runs[name] = _run(model, pil_image, len(state["result"][name]["predictions"]), None).model_dump()
+            finally:
+                _state.layer_ab = {}
+                _state.in_region_mask = None
+    return runs
 
 
 @app.post("/evaluate-proposals", response_model=ProposalEvaluationResponse)

@@ -35,6 +35,7 @@ class PredictionItem(BaseModel):
     lat: float
     lon: float
     prob: float
+    cosine: float  # photo embedding . place embedding, what `prob` comes from
 
 
 class RunResult(BaseModel):

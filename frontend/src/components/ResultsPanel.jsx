@@ -34,6 +34,12 @@ function changeText(rank, before) {
   return before === rank ? 'same' : `was #${before + 1}`
 }
 
+// The cosine between the photo's embedding and the place's: what the model ranks
+// by. Neighbours in the list differ in the third or fourth decimal. Null for a
+// run saved without it.
+const SIMILARITY = 'Photo–place similarity (cosine)'
+const similarityText = (p) => (p.cosine == null ? null : p.cosine.toFixed(4))
+
 const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas'
 const OVERVIEW = { padding: [40, 40], maxZoom: 8 }
 // Close enough to read the town and its surroundings, with room to zoom further
@@ -66,10 +72,11 @@ function PredictionRow({ p, rank, change, selected, onSelect }) {
         <span className="place-name">
           #{rank + 1} {place === undefined ? <em className="place-loading">looking up location…</em> : place}
         </span>
-        {change && <span className="change">{change}</span>}
+        {p.cosine != null && <span className="similarity">{similarityText(p)}</span>}
         <span className="coords">
           {p.lat.toFixed(4)}, {p.lon.toFixed(4)}
         </span>
+        {change && <span className="change">{change}</span>}
       </button>
     </li>
   )
@@ -98,7 +105,11 @@ function RunColumn({ name, accent, run, baseline, selectedRank, onSelect }) {
           ))}
         </div>
       )}
-      {before && <p className="change-head">vs. baseline</p>}
+      {/* One line for each line of a row. */}
+      <p className="predictions-head">
+        {run.predictions.some((p) => p.cosine != null) && <span>{SIMILARITY}</span>}
+        {before && <span>vs. baseline</span>}
+      </p>
       <ol className="predictions">
         {run.predictions.map((p, i) => (
           <PredictionRow
@@ -139,6 +150,7 @@ function popupContent(run, rank, p) {
   const place = line('div', 'Looking up location…')
   place.className = 'popup-place'
   line('div', `${p.lat.toFixed(4)}, ${p.lon.toFixed(4)}`).className = 'popup-coords'
+  if (p.cosine != null) line('div', `${SIMILARITY}: ${similarityText(p)}`)
   return { root, place }
 }
 
@@ -291,7 +303,7 @@ export default function ResultsPanel({ result, groundTruth, onSave, saved, savin
       markers.current[run] = result[run].predictions.map((p, rank) => {
         let place = ''
         const marker = L.circleMarker([p.lat, p.lon], markerStyle(color, rank))
-          .bindTooltip(() => `${label} #${rank + 1}${place}`)
+          .bindTooltip(() => `${label} #${rank + 1}${place}${p.cosine == null ? '' : ` (cosine ${similarityText(p)})`}`)
           .on('click', () => select.current(run, rank))
           .addTo(map)
         reverseGeocode(p.lat, p.lon).then((name) => {

@@ -82,15 +82,20 @@ def warm_gallery_cache(model: GeoCLIP) -> None:
 def predict_cached(model: GeoCLIP, image: Image.Image, top_k: int):
     """Drop-in replacement for GeoCLIP.predict() that reuses the cached
     gallery embedding instead of recomputing it -- same math, same output,
-    just skips the redundant location-encoder pass over all 100K points."""
+    just skips the redundant location-encoder pass over all 100K points.
+
+    Also returns the cosine between the photo's embedding and each place's: the
+    number the ranking comes from, before softmax shares it over the gallery."""
     image = model.image_encoder.preprocess_image(image).to(model.device)
 
     image_features = F.normalize(model.image_encoder(image), dim=1)
     location_features = _gallery_features(model)
-    logits_per_image = model.logit_scale.exp() * (image_features @ location_features.t())
+    cosine = image_features @ location_features.t()
+    logits_per_image = model.logit_scale.exp() * cosine
     probs_per_image = logits_per_image.softmax(dim=-1).cpu()
 
     top_pred = torch.topk(probs_per_image, top_k, dim=1)
     top_pred_gps = model.gps_gallery[top_pred.indices[0]]
     top_pred_prob = top_pred.values[0]
-    return top_pred_gps, top_pred_prob
+    top_pred_cosine = cosine.cpu()[0, top_pred.indices[0]]
+    return top_pred_gps, top_pred_prob, top_pred_cosine
