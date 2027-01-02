@@ -35,10 +35,10 @@ function changeText(rank, before) {
 }
 
 // The cosine between the photo's embedding and the place's: what the model ranks
-// by. Neighbours in the list differ in the third or fourth decimal. Null for a
-// run saved without it.
+// by. Neighbours in the list can differ in the fifth decimal only. Null for a run
+// saved without it.
 const SIMILARITY = 'Photo–place similarity (cosine)'
-const similarityText = (p) => (p.cosine == null ? null : p.cosine.toFixed(4))
+const similarityText = (p) => (p.cosine == null ? null : p.cosine.toFixed(5))
 
 const TILES = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas'
 const OVERVIEW = { padding: [40, 40], maxZoom: 8 }
