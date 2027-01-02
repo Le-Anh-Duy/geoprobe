@@ -855,13 +855,18 @@ input[type="number"].ab-number {
   border-bottom: 1px dashed var(--border);
 }
 
-.change-head {
+.predictions-head {
+  display: grid;
   margin: 0;
   padding: 0 8px 4px;
   color: var(--text-muted);
   font-size: 11px;
   font-weight: 600;
   text-align: right;
+}
+
+.predictions-head:empty {
+  display: none;
 }
 
 .prediction {
@@ -907,12 +912,21 @@ input[type="number"].ab-number {
 }
 
 .predictions .place-name {
+  grid-column: 1;
   font-weight: 600;
 }
 
+.predictions .similarity {
+  grid-column: 2;
+  font-variant-numeric: tabular-nums;
+}
+
 .predictions .change {
+  grid-column: 2;
   color: var(--text-muted);
+  font-size: 12px;
   font-weight: 600;
+  text-align: right;
 }
 
 .predictions .place-loading {
@@ -922,7 +936,7 @@ input[type="number"].ab-number {
 }
 
 .predictions .coords {
-  grid-column: 1 / -1;
+  grid-column: 1;
   font-variant-numeric: tabular-nums;
   color: var(--text-muted);
   font-size: 12px;

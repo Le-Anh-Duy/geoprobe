@@ -86,15 +86,19 @@ def check():
 
     image = Image.open(ROOT / "demo-images/kauai-hanalei.png").convert("RGB")
     started = time.perf_counter()
-    baseline, _ = geoclip_loader.predict_cached(model, image, 1)
+    baseline, _, near = geoclip_loader.predict_cached(model, image, 5)
     state.layer_ab = {layer: (2.0, -2.0) for layer in range(24)}
     state.in_region_mask = intervention.build_in_region_mask(
         [{"x": 0.3, "y": 0.3, "w": 0.4, "h": 0.4}], *image.size, 16)
-    moved, _ = geoclip_loader.predict_cached(model, image, 1)
+    moved, _, near_moved = geoclip_loader.predict_cached(model, image, 5)
     seconds = time.perf_counter() - started
     before, after = baseline[0].tolist(), moved[0].tolist()
     print(f"  baseline      {before[0]:.4f}, {before[1]:.4f}   (expected 22.1980, -159.6219)")
     print(f"  intervention  {after[0]:.4f}, {after[1]:.4f}   (expected 20.7696, -156.2893)")
+    for name, places, cosines in (("baseline", baseline, near), ("intervention", moved, near_moved)):
+        print(f"  {name}, photo-place similarity (cosine):")
+        for (lat, lon), cosine in zip(places.tolist(), cosines.tolist()):
+            print(f"    {lat:.4f}, {lon:.4f}   {cosine:.5f}")
     print(f"  one run takes {seconds:.1f} s on this machine")
     if abs(before[0] - 22.1980) > 0.01 or abs(before[1] + 159.6219) > 0.01:
         fail("the sample image gives a different place than demo-images/README.md")
